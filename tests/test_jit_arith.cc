@@ -496,8 +496,7 @@ TEST_CASE("shift counts of narrow types use only their low bits", "[jit][arith]"
                 for (const auto c: shift_counts()) {
                     const auto n = u(c) & 63;
                     CAPTURE(x, c);
-                    CHECK(u( f( x, c ) ) == ( ( u( x ) << n ) ^ ( ( u( x ) >> n ) * 3 ) ^ ( static_cast< uint64_t >( x >
-                        > n ) * 5 ) ));
+                    CHECK(u( f( x, c ) ) == ( ( u( x ) << n ) ^ ( ( u( x ) >> n ) * 3 ) ^ ( static_cast< uint64_t >( x >> n ) * 5 ) ));
                 }
         }
     }
