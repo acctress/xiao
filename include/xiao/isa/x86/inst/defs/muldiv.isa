@@ -9,13 +9,20 @@
 
   (for (op   ext)
        ((mul  4)
-        (imul 5)
-        (div  6)
-        (idiv 7))
+        (imul 5))
     (inst ${op}${s}_m
       (asm "$op")
       (ops (r src $rm) (rw rax $r (fixed rax)) (rw rdx $r (fixed rdx)))
       (enc M "${pre}F7 /$ext")))
+
+  (for (op   ext)
+       ((div  6)
+        (idiv 7))
+    (inst ${op}${s}_m
+      (asm "$op")
+      (ops (r src $rm) (rw rax $r (fixed rax)) (rw rdx $r (fixed rdx)))
+      (enc M "${pre}F7 /$ext")
+      (trap)))
 
   (for (op  opc ext)
        ((not F7 2)
@@ -29,13 +36,20 @@
 
 (for (op   ext)
      ((mul  4)
-      (imul 5)
-      (div  6)
-      (idiv 7))
+      (imul 5))
   (inst ${op}b_m
     (asm "$op")
     (ops (r src rm8) (rw rax r16 (fixed rax)))
     (enc M "F6 /$ext")))
+
+(for (op   ext)
+     ((div  6)
+      (idiv 7))
+  (inst ${op}b_m
+    (asm "$op")
+    (ops (r src rm8) (rw rax r16 (fixed rax)))
+    (enc M "F6 /$ext")
+    (trap)))
 
 (for (op  opc ext)
      ((not F6 2)

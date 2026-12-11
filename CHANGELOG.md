@@ -18,11 +18,23 @@ counts as a breaking change.
 - `umulhi` and `smulhi`, the high half of a double width multiply
 - `trap`, a terminator, and `trapz` / `trapnz`, which stop the program with a `TrapCode`. each
   trap site is recorded in `CompiledCode::traps` with its offset and code
+- `idiv`, `udiv`, `srem` and `urem` on `i8`, `i16` and `i32` operands, computed at their own width
+- Divisions record their trap sites: `integer_division_by_zero` for a zero divisor and
+  `integer_overflow` for `idiv` of `MIN` by `-1`
+- `CMakePresets.json` with `clang-debug`, `clang-release`, `gcc-debug`, `gcc-release` and
+  `consumer` presets
 
 ### Changed
 
 - Shifts of narrow values shift at the value's width and mask the count to `bits - 1`. A narrow
   `ishl` by its width or more used to shift as 64 bits.
+- `srem x, -1` returns 0 for every `x`, as in Cranelift. `srem MIN, -1` used to fault.
+- `idiv` by a divisor that is not a constant checks for zero first, so the two faults have
+  different trap codes.
+
+### Removed
+
+- The `XIAO_EXAMPLE` CMake option and the example executable.
 
 ## [0.1.0] - 2026-11-22
 

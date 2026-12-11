@@ -177,9 +177,7 @@ objects, which are filled in when the module is finalised.
 ### Ahead of time compilation
 
 `xiao-object` implements the same `Module` interface but writes an object file instead of loading
-the code. [`source/entry.cc`](source/entry.cc) uses it to build a hello world program: it builds
-`main` in the IR, calls `puts` with a string held in a data object, writes `hello.obj`, prints its
-sections, symbols, relocations and machine code, then links it with `clang` and runs it.
+the code. The object file is linked by the frontend, for example with `lld-link` or `link.exe`.
 
 ## Architecture
 
@@ -194,18 +192,34 @@ sections, symbols, relocations and machine code, then links it with `clang` and 
 
 xiao is header-only. Add `include/` to your include path and compile with a C++23 compiler.
 
-The repository includes an example program, which can be built with CMake:
+The tests are built with CMake presets. Each preset builds into `build/<preset>`:
 
 ```bash
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++
-cmake --build build
+cmake --workflow --preset clang-debug
 ```
 
-The executable is written to `bin/exe/`. xiao is developed and tested with Clang on Windows.
+This configures, builds and runs the test suite. The presets are `clang-debug` and `clang-release`
+on every platform, `gcc-debug` and `gcc-release` outside Windows, and `consumer`, which builds
+only the library without fetching anything. The steps can also be run on their own:
 
-The example links its object file with `clang`, which must be on the `PATH`. By default it also
-prints the generated machine code using `xiao-disasm`, which downloads Zydis at configure time. Pass `-DXIAO_DISASM=OFF` to build without it. The xiao library itself has
-no dependencies.
+```bash
+cmake --preset clang-release
+cmake --build --preset clang-release
+ctest --preset clang-release
+```
+
+The test suite downloads Catch2 at configure time and, unless `-DXIAO_DISASM=OFF` is passed,
+Zydis for `xiao-disasm` and the encoding round-trip tests. xiao is developed with Clang on Windows
+and tested in CI with Clang on Windows and GCC 14 on Linux.
+
+| Option | Default (top level) | Effect |
+|---|---|---|
+| `XIAO_TESTS` | `ON` | build the test suite |
+| `XIAO_DISASM` | `ON` | fetch Zydis for `xiao-disasm` and the round-trip tests |
+| `XIAO_ISAGEN` | `ON` | build `xiao-isagen` and regenerate `isa/x86/inst/gen/insts.hh` from the `.isa` files |
+| `XIAO_INSTALL` | `ON` | install rules and the `xiao` CMake package |
+
+All options default to `OFF` when xiao is added with `add_subdirectory` or `FetchContent`.
 
 ## Project layout
 
@@ -231,8 +245,7 @@ The following are not yet supported:
 - Targets other than x86-64.
 - Floating point types. They are rejected with `CodegenError::Unsupported` and are planned for
   0.2.0.
-- Varargs, `br_table`, atomics and traps.
-- Narrow operands for `icmp`, the division operations, `ushr` and `sshr`, which need `i64`.
+- Varargs, `br_table` and atomics.
 - Calls from a `windows_fastcall` function to a `system_v` function.
 - ELF and Mach-O object files.
 - Thread-local data and unwind information.

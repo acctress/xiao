@@ -66,6 +66,7 @@ namespace isagen
         std::vector< Operand > ops { };
         Encoding               enc { };
         bool                   addr_only { };
+        bool                   has_trap { };
         Location               loc { };
     };
 

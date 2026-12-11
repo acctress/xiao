@@ -17,12 +17,12 @@ concurrency:
 
 jobs:
   windows:
-    name: windows (${{ matrix.build_type }})
+    name: windows (${{ matrix.preset }})
     runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        build_type: [ Debug, Release ]
+        preset: [ clang-debug, clang-release ]
     defaults:
       run:
         shell: bash
@@ -40,23 +40,19 @@ jobs:
           cmake --version
           ninja --version
 
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang
-
-      - name: Build
-        run: cmake --build build
-
-      - name: Test
-        run: build/tests/xiao_tests.exe
+      - name: Configure, build and test
+        env:
+          CTEST_PARALLEL_LEVEL: 4
+        run: cmake --workflow --preset ${{ matrix.preset }}
 
   linux:
-    name: linux (${{ matrix.build_type }}, experimental)
+    name: linux (${{ matrix.preset }}, experimental)
     runs-on: ubuntu-24.04
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        build_type: [ Debug, Release ]
+        preset: [ gcc-debug, gcc-release ]
     steps:
       - uses: actions/checkout@v4
 
@@ -69,11 +65,7 @@ jobs:
           cmake --version
           ninja --version
 
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_CXX_COMPILER=g++-14 -DCMAKE_C_COMPILER=gcc-14
-
-      - name: Build
-        run: cmake --build build --target xiao_tests
-
-      - name: Test
-        run: build/tests/xiao_tests
+      - name: Configure, build and test
+        env:
+          CTEST_PARALLEL_LEVEL: 4
+        run: cmake --workflow --preset ${{ matrix.preset }}
