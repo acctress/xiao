@@ -25,6 +25,9 @@ namespace xiao::ir
     [[nodiscard]] constexpr bool is_int( const Type t ) noexcept
     { return t == Type::i8 || t == Type::i16 || t == Type::i32 || t == Type::i64 || t == Type::ptr; }
 
+    [[nodiscard]] constexpr bool is_float( const Type t ) noexcept
+    { return t == Type::f32 || t == Type::f64; }
+
     [[nodiscard]] constexpr uint8_t bit_width( const Type t ) noexcept
     {
         switch ( t )

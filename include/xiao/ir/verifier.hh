@@ -138,6 +138,32 @@ namespace xiao::ir {
                     break;
                 case IROp::ret: verify_ret(fn, inst);
                     break;
+                case IROp::f32const:
+                case IROp::f64const: verify_fconst(fn, inst);
+                    break;
+                case IROp::bitcast: verify_bitcast(fn, inst);
+                    break;
+                case IROp::fadd:
+                case IROp::fsub:
+                case IROp::fmul:
+                case IROp::fdiv:
+                case IROp::fmin:
+                case IROp::fmax:
+                case IROp::fcmp: verify_float_binary(fn, inst);
+                    break;
+                case IROp::fneg:
+                case IROp::fabs:
+                case IROp::sqrt: verify_float_unary(fn, inst);
+                    break;
+                case IROp::fcvt_from_sint:
+                case IROp::fcvt_from_uint:
+                case IROp::fcvt_to_sint:
+                case IROp::fcvt_to_uint:
+                case IROp::fcvt_to_sint_sat:
+                case IROp::fcvt_to_uint_sat:
+                case IROp::fpromote:
+                case IROp::fdemote: verify_float_convert(fn, inst);
+                    break;
                 default: break;
             }
 
@@ -240,6 +266,71 @@ namespace xiao::ir {
                 });
         }
 
+        void verify_fconst(const IRFunction &fn, const IRInst &inst) {
+            if (!expect_operands(inst, 0)) return;
+            const auto want = inst.op == IROp::f32const ? Type::f32 : Type::f64;
+            if (const auto ty = fn.values[inst.result.id].type; ty != want)
+                errs.push_back({std::format("{}: result is {}, expected {}", inst.op, ty, want)});
+            if (inst.op == IROp::f32const && inst.imm > 0xFFFF'FFFFull)
+                errs.push_back({std::format("f32const: bits 0x{:X} do not fit in 32 bits", inst.imm)});
+        }
+
+        void verify_bitcast(const IRFunction &fn, const IRInst &inst) {
+            if (!expect_operands(inst, 1)) return;
+            const auto from = operand_type(fn, inst, 0);
+            const auto to = fn.values[inst.result.id].type;
+            if (is_float(from) == is_float(to) || (!is_int(from) && !is_float(from)) || (!is_int(to) && !is_float(to)) ||
+                bit_width(from) != bit_width(to))
+                errs.push_back({
+                    std::format("bitcast: {} to {}, expected an integer and a float of the same width", from, to)
+                });
+        }
+
+        void verify_float_binary(const IRFunction &fn, const IRInst &inst) {
+            if (!expect_operands(inst, 2)) return;
+            const auto a = operand_type(fn, inst, 0);
+            const auto b = operand_type(fn, inst, 1);
+            const auto res = fn.values[inst.result.id].type;
+            if (!is_float(a) || a != b) {
+                errs.push_back({std::format("{}: operands are {} and {}, expected the same float type", inst.op, a, b)});
+                return;
+            }
+            if (inst.op == IROp::fcmp) {
+                if (inst.imm > static_cast<uint64_t>(FloatCC::uge))
+                    errs.push_back({std::format("fcmp: condition {} is not a FloatCC", inst.imm)});
+                if (res != Type::i8) errs.push_back({std::format("fcmp: result is {}, expected i8", res)});
+            } else if (res != a)
+                errs.push_back({std::format("{}: result is {}, expected {}", inst.op, res, a)});
+        }
+
+        void verify_float_unary(const IRFunction &fn, const IRInst &inst) {
+            if (!expect_operands(inst, 1)) return;
+            const auto a = operand_type(fn, inst, 0);
+            const auto res = fn.values[inst.result.id].type;
+            if (!is_float(a) || res != a)
+                errs.push_back({std::format("{}: {} to {}, expected one float type", inst.op, a, res)});
+        }
+
+        void verify_float_convert(const IRFunction &fn, const IRInst &inst) {
+            if (!expect_operands(inst, 1)) return;
+            const auto from = operand_type(fn, inst, 0);
+            const auto to = fn.values[inst.result.id].type;
+            const auto int_ok = [](const Type t) { return is_int(t) && t != Type::ptr; };
+            bool ok{};
+            switch (inst.op) {
+                case IROp::fcvt_from_sint:
+                case IROp::fcvt_from_uint: ok = int_ok(from) && is_float(to);
+                    break;
+                case IROp::fpromote: ok = from == Type::f32 && to == Type::f64;
+                    break;
+                case IROp::fdemote: ok = from == Type::f64 && to == Type::f32;
+                    break;
+                default: ok = is_float(from) && int_ok(to);
+                    break;
+            }
+            if (!ok) errs.push_back({std::format("{}: {} to {} is not a valid conversion", inst.op, from, to)});
+        }
+
         void verify_select(const IRFunction &fn, const IRInst &inst) {
             if (!expect_operands(inst, 3)) return;
 
@@ -270,7 +361,6 @@ namespace xiao::ir {
             }
 
             const auto &sig = fn.signatures[inst.imm];
-            verify_call_conv(fn, "call_indirect", sig.cc);
 
             if (inst.ops_count != sig.params_count + 1) {
                 errs.push_back(
@@ -345,8 +435,8 @@ namespace xiao::ir {
             if (const auto addr = fn.values[fn.operands[inst.ops_offset].id].type; addr != Type::ptr)
                 errs.push_back({std::format("load: address is {}, expected ptr", addr)});
 
-            if (const auto ty = fn.values[inst.result.id].type; !is_int(ty))
-                errs.push_back({std::format("load.{}: only integer loads supported YET", ty)});
+            if (const auto ty = fn.values[inst.result.id].type; !is_int(ty) && !is_float(ty))
+                errs.push_back({std::format("load.{}: expected an integer or float type", ty)});
         }
 
         void verify_store(const IRFunction &fn, const IRInst &inst) {
@@ -358,13 +448,8 @@ namespace xiao::ir {
             if (const auto addr = fn.values[fn.operands[inst.ops_offset + 1].id].type; addr != Type::ptr)
                 errs.push_back({std::format("store: address is {}, expected ptr", addr)});
 
-            if (const auto ty = fn.values[fn.operands[inst.ops_offset].id].type; !is_int(ty))
-                errs.push_back({std::format("store.{}: only integer stores supported YET", ty)});
-        }
-
-        void verify_call_conv(const IRFunction &fn, const std::string_view what, const codegen::CallConv callee) {
-            if (fn.sig.cc == codegen::CallConv::WindowsFastcall && callee == codegen::CallConv::SystemV)
-                errs.push_back({std::format("{}: windows_fastcall calling system_v not supported yet", what)});
+            if (const auto ty = fn.values[fn.operands[inst.ops_offset].id].type; !is_int(ty) && !is_float(ty))
+                errs.push_back({std::format("store.{}: expected an integer or float value", ty)});
         }
 
         void verify_call(const IRFunction &fn, const IRInst &inst) {
@@ -374,7 +459,6 @@ namespace xiao::ir {
             }
 
             const auto &ext = fn.ext_funcs[inst.imm];
-            verify_call_conv(fn, "call", ext.cc);
 
             if (inst.ops_count != ext.params_count) {
                 errs.push_back({

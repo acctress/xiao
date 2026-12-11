@@ -40,6 +40,8 @@ namespace isagen
             {
                 case Kind::Gpr: return std::format( "const Reg {} = sample_gpr( k + {} );", op.name, index * 3 );
                 case Kind::GprMem: return std::format( "const GprMem {} = sample_rm( k + {} );", op.name, index * 2 );
+                case Kind::Xmm: return std::format( "const Reg {} = sample_xmm( k + {} );", op.name, index * 3 );
+                case Kind::XmmMem: return std::format( "const XmmMem {} = sample_xmm_mem( k + {} );", op.name, index * 2 );
                 case Kind::Mem: return std::format( "const AddressMode {} = sample_mem( k + {} );", op.name, index );
                 case Kind::Imm:
                     return std::format( "const auto {} = static_cast< int{}_t >( sample_imm( {}, k ) );", op.name, op.bits, op.bits );
@@ -54,6 +56,8 @@ namespace isagen
             {
                 case Kind::Gpr: return std::format( "expect_gpr( {}, {} )", op.name, op.bits );
                 case Kind::GprMem: return std::format( "expect_rm( {}, {} )", op.name, op.bits );
+                case Kind::Xmm: return std::format( "expect_xmm( {} )", op.name );
+                case Kind::XmmMem: return std::format( "expect_xmm_mem( {}, {} )", op.name, op.bits );
                 case Kind::Mem: return std::format( "expect_mem( {}, {} )", op.name, op.bits );
                 case Kind::Imm: return std::format( "expect_imm( {} )", op.name );
                 case Kind::Cond: break;

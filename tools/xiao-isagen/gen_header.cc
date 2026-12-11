@@ -50,6 +50,8 @@ namespace isagen {
             switch (op.kind) {
                 case Kind::Gpr: return "Reg";
                 case Kind::GprMem: return "GprMem";
+                case Kind::Xmm: return "Reg";
+                case Kind::XmmMem: return "XmmMem";
                 case Kind::Mem: return "AddressMode";
                 case Kind::Imm: return std::format("int{}_t", op.bits);
                 case Kind::Cond: return "CC";
@@ -81,7 +83,9 @@ namespace isagen {
                     if (op.is_fixed())
                         return std::format("v.{}( self.{}, {} );", visitor_method(op.role), op.name, upper(op.fixed));
                     return std::format("v.{}( self.{} );", visitor_method(op.role), op.name);
-                case Kind::GprMem: return std::format("visit_gpr_mem( self.{}, v, {} );", op.name,
+                case Kind::Xmm: return std::format("v.{}( self.{} );", visitor_method(op.role), op.name);
+                case Kind::GprMem:
+                case Kind::XmmMem: return std::format("visit_gpr_mem( self.{}, v, {} );", op.name,
                                                       operand_kind(op.role));
                 case Kind::Mem: return std::format("visit_mem( self.{}, v );", op.name);
                 case Kind::Imm:
@@ -113,7 +117,9 @@ namespace isagen {
         }
 
         [[nodiscard]] std::string rm_arg(const Operand &op) {
-            return op.kind == Kind::GprMem ? op.name : "GprMem { " + op.name + " }";
+            if (op.kind == Kind::GprMem) return op.name;
+            if (op.kind == Kind::XmmMem) return op.name + ".rm( )";
+            return "GprMem { " + op.name + " }";
         }
 
         [[nodiscard]] std::string encode_call(const Inst &inst) {
@@ -162,6 +168,10 @@ namespace isagen {
                     case Kind::Gpr: args.push_back(std::format("fmt_gpr( {}, {} )", op.name, op.bits));
                         break;
                     case Kind::GprMem: args.push_back(std::format("fmt_gpr_mem( {}, {} )", op.name, op.bits));
+                        break;
+                    case Kind::Xmm: args.push_back(std::format("fmt_xmm( {} )", op.name));
+                        break;
+                    case Kind::XmmMem: args.push_back(std::format("fmt_xmm_mem( {}, {} )", op.name, op.bits));
                         break;
                     case Kind::Mem: args.push_back(std::format("fmt_mem( {}, {} )", op.name, op.bits));
                         break;
@@ -230,7 +240,7 @@ namespace isagen {
             std::vector<std::string> terms;
             for (const auto &op: inst.ops) {
                 if (op.kind == Kind::Mem) terms.emplace_back("true");
-                if (op.kind == Kind::GprMem)
+                if (op.kind == Kind::GprMem || op.kind == Kind::XmmMem)
                     terms.push_back(
                         "std::holds_alternative< AddressMode >( " + op.name + ".value )");
             }

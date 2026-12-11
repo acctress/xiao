@@ -66,6 +66,18 @@ namespace isa_check
         return GprMem { sample_mem( i / 2 ) };
     }
 
+    [[nodiscard]] inline Reg sample_xmm( const int i )
+    {
+        constexpr std::array regs { XMM0, XMM9, XMM3, XMM15, XMM7, XMM8 };
+        return Reg::from_preg( regs[ static_cast< std::size_t >( i ) % regs.size( ) ] );
+    }
+
+    [[nodiscard]] inline XmmMem sample_xmm_mem( const int i )
+    {
+        if ( i % 2 == 0 ) return XmmMem { sample_xmm( i / 2 ) };
+        return XmmMem { sample_mem( i / 2 ) };
+    }
+
     [[nodiscard]] inline int64_t sample_imm( const int bits, const int i )
     {
         constexpr std::array< int64_t, 4 > i8 { -1, 7, std::numeric_limits< int8_t >::max( ), std::numeric_limits< int8_t >::min( ) };
@@ -100,6 +112,15 @@ namespace isa_check
         return { .kind = Expect::Kind::Mem, .mem = std::get< AddressMode >( rm.value ), .bits = bits };
     }
 
+    [[nodiscard]] inline Expect expect_xmm( const Reg reg )
+    { return { .kind = Expect::Kind::Reg, .reg = reg, .bits = 128 }; }
+
+    [[nodiscard]] inline Expect expect_xmm_mem( const XmmMem& rm, const uint8_t bits )
+    {
+        if ( const auto* reg = std::get_if< Reg >( &rm.value ) ) return expect_xmm( *reg );
+        return { .kind = Expect::Kind::Mem, .mem = std::get< AddressMode >( rm.value ), .bits = bits };
+    }
+
     [[nodiscard]] inline Expect expect_mem( const AddressMode& mem, const uint8_t bits )
     { return { .kind = Expect::Kind::Mem, .mem = mem, .bits = bits }; }
 
@@ -110,7 +131,11 @@ namespace isa_check
     { return reg == ZYDIS_REGISTER_NONE ? std::string_view { } : std::string_view { ZydisRegisterGetString( reg ) }; }
 
     [[nodiscard]] inline std::string_view our_name( const Reg reg, const uint8_t bits )
-    { return reg.valid( ) ? gpr_name( reg.as_preg( ), bits ) : std::string_view { }; }
+    {
+        if ( !reg.valid( ) ) return { };
+        const auto pr = reg.as_preg( );
+        return pr.rc( ) == xiao::codegen::RegClass::Float ? xmm_name( pr ) : gpr_name( pr, bits );
+    }
 
     inline void check_operand( const ZydisDecodedOperand& op, const Expect& e )
     {

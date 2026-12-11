@@ -96,6 +96,10 @@ namespace xiao::x86_64
             case CC::BE: return "be";
             case CC::A: return "a";
             case CC::AE: return "ae";
+            case CC::O: return "o";
+            case CC::NO: return "no";
+            case CC::P: return "p";
+            case CC::NP: return "np";
         }
         return "<?>";
     }
@@ -142,6 +146,7 @@ namespace xiao::x86_64
             case 8: return "byte";
             case 16: return "word";
             case 32: return "dword";
+            case 128: return "xmmword";
             default: return "qword";
         }
     }
@@ -155,6 +160,25 @@ namespace xiao::x86_64
     [[nodiscard]] inline std::string fmt_gpr_mem( const GprMem& rm, const uint8_t bits )
     {
         if ( const auto* reg = std::get_if< Reg >( &rm.value ) ) return fmt_gpr( *reg, bits );
+        return std::format( "{} ptr {}", ptr_size( bits ), fmt_address( std::get< AddressMode >( rm.value ) ) );
+    }
+
+    [[nodiscard]] constexpr std::string_view xmm_name( const PReg pr ) noexcept
+    {
+        constexpr std::array< std::string_view, 16 > n { "xmm0", "xmm1", "xmm2",  "xmm3",  "xmm4",  "xmm5",  "xmm6",  "xmm7",
+                                                         "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13", "xmm14", "xmm15" };
+        return pr.hw( ) < n.size( ) ? n[ pr.hw( ) ] : std::string_view { "<?>" };
+    }
+
+    [[nodiscard]] inline std::string fmt_xmm( const Reg r )
+    {
+        if ( r.valid( ) && r.is_physical( ) ) return std::string { xmm_name( r.as_preg( ) ) };
+        return std::format( "{}", r );
+    }
+
+    [[nodiscard]] inline std::string fmt_xmm_mem( const XmmMem& rm, const uint8_t bits )
+    {
+        if ( const auto* reg = std::get_if< Reg >( &rm.value ) ) return fmt_xmm( *reg );
         return std::format( "{} ptr {}", ptr_size( bits ), fmt_address( std::get< AddressMode >( rm.value ) ) );
     }
 } // namespace xiao::x86_64

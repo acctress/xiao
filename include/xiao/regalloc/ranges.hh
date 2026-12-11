@@ -270,6 +270,8 @@ namespace xiao::regalloc
                         {
                             const ProgPoint p = op.pos( ) == codegen::OperandPos::Before ? before( inst ) : after( inst );
                             range_of( vr.index( ) ).start_at( p );
+                            if ( op.kind( ) == codegen::OperandKind::Def && op.pos( ) == codegen::OperandPos::Before )
+                                range_of( vr.index( ) ).add( { p, after( inst ) + 1 } );
                             if ( vr.index( ) < codegen::Reg::pinned_count ) pinned_open[ vr.index( ) ] = false;
                         }
                     }

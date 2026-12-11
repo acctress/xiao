@@ -24,6 +24,8 @@ using codegen::RegClass;
 using Bytes = std::vector<uint8_t>;
 
 namespace {
+    const std::vector<RegClass> int_classes(256, RegClass::Int);
+
     using Buffer = codegen::MachBuffer<LabelUse>;
 
     constexpr std::array<PReg, 16> gprs = {
@@ -86,6 +88,10 @@ namespace {
             case CC::BE: return "be";
             case CC::A: return "nbe";
             case CC::AE: return "nb";
+            case CC::O: return "o";
+            case CC::NO: return "no";
+            case CC::P: return "p";
+            case CC::NP: return "np";
         }
         return "?";
     }
@@ -807,11 +813,11 @@ TEST_CASE("frame spill_offset adds the spill base", "[x86][frame]") {
 TEST_CASE("frame emit_move handles every location pair", "[x86][encode][frame]") {
     FrameLayout frame{};
     frame.spill_base = 32;
-    frame.scratch = {R10, R11};
+    frame.scratch = {{{R10, R11}, {XMM14, XMM15}}};
 
     const auto move = [ & ](const regalloc::Allocation from, const regalloc::Allocation to) {
         Buffer buf;
-        emit_move(buf, frame, regalloc::Move{from, to});
+        emit_move(buf, frame, regalloc::Move{from, to}, RegClass::Int);
         return take(buf);
     };
     const auto reg = [](const PReg p) {
@@ -831,41 +837,79 @@ TEST_CASE("frame emit_move handles every location pair", "[x86][encode][frame]")
 #if defined( XIAO_HAS_ZYDIS )
 TEST_CASE("frame emit_edits sequences a register swap through scratch", "[x86][encode][frame]") {
     FrameLayout frame{};
-    frame.scratch = {R10, R11};
+    frame.scratch = {{{R10, R11}, {XMM14, XMM15}}};
 
     const std::vector<regalloc::Edit> edits = {
         {0, regalloc::EditPrio::Split, 200, {.preg = RAX}, {.preg = RCX}},
         {0, regalloc::EditPrio::Split, 201, {.preg = RCX}, {.preg = RAX}},
     };
     Buffer buf;
-    emit_edits(buf, frame, edits);
+    emit_edits(buf, frame, int_classes, edits);
     CHECK(decode_all( take( buf ) ) == std::vector< std::string > { "mov r10, rcx", "mov rcx, rax", "mov rax, r10" });
 }
 
 TEST_CASE("frame emit_edits keeps priority groups separate", "[x86][encode][frame]") {
     FrameLayout frame{};
-    frame.scratch = {R10, R11};
+    frame.scratch = {{{R10, R11}, {XMM14, XMM15}}};
 
     const std::vector<regalloc::Edit> edits = {
         {0, regalloc::EditPrio::EdgeIn, 200, {.preg = RAX}, {.preg = RCX}},
         {0, regalloc::EditPrio::Split, 201, {.preg = RCX}, {.preg = RDX}},
     };
     Buffer buf;
-    emit_edits(buf, frame, edits);
+    emit_edits(buf, frame, int_classes, edits);
     CHECK(decode_all( take( buf ) ) == std::vector< std::string > { "mov rcx, rax", "mov rdx, rcx" });
 }
 #endif
 
+TEST_CASE("frame float moves use movaps, movsd and the float scratch", "[x86][encode][frame]") {
+    FrameLayout frame{};
+    frame.spill_base = 32;
+    frame.scratch = {{{R10, R11}, {XMM14, XMM15}}};
+
+    const auto move = [ & ](const regalloc::Allocation from, const regalloc::Allocation to) {
+        Buffer buf;
+        emit_move(buf, frame, regalloc::Move{from, to}, RegClass::Float);
+        return decode_all(take(buf));
+    };
+
+    CHECK(move({.preg = XMM1}, {.preg = XMM9}) == std::vector< std::string > { "movaps xmm9, xmm1" });
+    CHECK(move({.preg = XMM9}, {.slot = 1}) == std::vector< std::string > { "movsd [rsp+0x28], xmm9" });
+    CHECK(move({.slot = 2}, {.preg = XMM0}) == std::vector< std::string > { "movsd xmm0, qword ptr [rsp+0x30]" });
+    CHECK(move({.slot = 0}, {.slot = 3}) == std::vector< std::string > {
+        "movsd xmm15, qword ptr [rsp+0x20]", "movsd [rsp+0x38], xmm15" });
+}
+
+TEST_CASE("frame emit_edits sequences each class with its own scratch", "[x86][encode][frame]") {
+    FrameLayout frame{};
+    frame.scratch = {{{R10, R11}, {XMM14, XMM15}}};
+
+    std::vector<RegClass> classes(4, RegClass::Int);
+    classes[2] = RegClass::Float;
+    classes[3] = RegClass::Float;
+    const std::vector<regalloc::Edit> edits = {
+        {0, regalloc::EditPrio::Split, 0, {.preg = RAX}, {.preg = RCX}},
+        {0, regalloc::EditPrio::Split, 2, {.preg = XMM1}, {.preg = XMM2}},
+        {0, regalloc::EditPrio::Split, 1, {.preg = RCX}, {.preg = RAX}},
+        {0, regalloc::EditPrio::Split, 3, {.preg = XMM2}, {.preg = XMM1}},
+    };
+    Buffer buf;
+    emit_edits(buf, frame, classes, edits);
+    CHECK(decode_all( take( buf ) ) == std::vector< std::string > {
+        "mov r10, rcx", "mov rcx, rax", "mov rax, r10",
+        "movaps xmm14, xmm2", "movaps xmm2, xmm1", "movaps xmm1, xmm14" });
+}
+
 TEST_CASE("frame emit_edits drops self moves", "[x86][encode][frame]") {
     FrameLayout frame{};
-    frame.scratch = {R10, R11};
+    frame.scratch = {{{R10, R11}, {XMM14, XMM15}}};
 
     const std::vector<regalloc::Edit> edits = {
         {0, regalloc::EditPrio::Split, 200, {.preg = RAX}, {.preg = RAX}},
         {0, regalloc::EditPrio::Split, 201, {.slot = 2}, {.slot = 2}},
     };
     Buffer buf;
-    emit_edits(buf, frame, edits);
+    emit_edits(buf, frame, int_classes, edits);
     CHECK(buf.size( ) == 0);
 }
 
@@ -1265,7 +1309,7 @@ TEST_CASE("zydis sweep spill loads stores and moves", "[x86][encode][zydis][fram
     for (const auto from: gprs)
         for (const auto to: gprs) {
             Buffer buf;
-            emit_move(buf, frame, regalloc::Move{{.preg = from}, {.preg = to}});
+            emit_move(buf, frame, regalloc::Move{{.preg = from}, {.preg = to}}, RegClass::Int);
             if (decode_all(take(buf)) != std::vector<std::string>{std::format("mov {}, {}", q(to), q(from))}) ++
                     failures;
         }
@@ -1332,3 +1376,30 @@ TEST_CASE("frame probe size counts saved registers and the callee return address
     frame.has_calls = true;
     CHECK(probe_size( frame ) == 4096);
 }
+
+#if defined( XIAO_HAS_ZYDIS )
+namespace {
+    template<typename I>
+    [[nodiscard]] std::vector<std::string> pseudo_listing(const I &inst) {
+        Buffer buf;
+        inst.emit(buf);
+        buf.resolve_labels();
+        auto out = decode_all(take(buf));
+        for (auto &s: out)
+            if (s.starts_with('j')) s = s.substr(0, s.find(' '));
+        return out;
+    }
+}
+
+TEST_CASE("float pseudos decode to the intended sequences", "[x86][encode][float]") {
+    using V = std::vector<std::string>;
+    CHECK(pseudo_listing(inst::XmmCmove{.cc = CC::NE, .dst = r(XMM9), .src = r(XMM2)}) == V{"jz", "movaps xmm9, xmm2"});
+    CHECK(pseudo_listing(inst::XmmMinMax{.is_min = true, .f64 = true, .lhs = r(XMM3), .dst = r(XMM12)}) == V{"ucomisd xmm12, xmm3", "jnz", "jp", "orpd xmm12, xmm3", "jmp", "addsd xmm12, xmm3", "jmp", "minsd xmm12, xmm3"});
+    CHECK(pseudo_listing(inst::XmmMinMax{.is_min = false, .f64 = false, .lhs = r(XMM11), .dst = r(XMM1)}) == V{"ucomiss xmm1, xmm11", "jnz", "jp", "andpd xmm1, xmm11", "jmp", "addss xmm1, xmm11", "jmp", "maxss xmm1, xmm11"});
+    CHECK(pseudo_listing(inst::CvtU64ToFloat{.f64 = true, .src = r(R12), .dst = r(XMM10), .tmp = r(RSI)}) == V{"cmp r12, 0x00", "jl", "cvtsi2sd xmm10, r12", "jmp", "mov rsi, r12", "shr rsi, 0x01", "jnb", "or rsi, 0x01", "cvtsi2sd xmm10, rsi", "addsd xmm10, xmm10"});
+    CHECK(pseudo_listing(inst::CvtFloatToSint{.f64 = true, .sat = false, .bits = 32, .src = r(XMM9), .dst = r(R12), .tmp_gpr = r(R13), .tmp_xmm = r(XMM10)}) == V{"cvttsd2si r12d, xmm9", "cmp r12d, 0x01", "jno", "ucomisd xmm9, xmm9", "jnp", "ud2", "mov r13, 0xC1E0000000200000", "movq xmm10, r13", "ucomisd xmm9, xmm10", "jnbe", "ud2", "xorpd xmm10, xmm10", "ucomisd xmm10, xmm9", "jnb", "ud2"});
+    CHECK(pseudo_listing(inst::CvtFloatToSint{.f64 = false, .sat = true, .bits = 64, .src = r(XMM1), .dst = r(RAX), .tmp_gpr = r(RCX), .tmp_xmm = r(XMM8)}) == V{"cvttss2si rax, xmm1", "cmp rax, 0x01", "jno", "ucomiss xmm1, xmm1", "jnp", "xor eax, eax", "jmp", "xorpd xmm8, xmm8", "ucomiss xmm1, xmm8", "jb", "mov rax, 0x7FFFFFFFFFFFFFFF"});
+    CHECK(pseudo_listing(inst::CvtFloatToU64{.f64 = true, .sat = false, .src = r(XMM9), .dst = r(R12), .tmp_gpr = r(R13), .tmp_xmm = r(XMM10)}) == V{"mov r13, 0x43E0000000000000", "movq xmm10, r13", "ucomisd xmm9, xmm10", "jnb", "jnp", "jnp", "ud2", "cvttsd2si r12, xmm9", "cmp r12, 0x00", "jnl", "jnl", "ud2", "jmp", "subsd xmm10, xmm9", "cvttsd2si r12, xmm10", "neg r12", "jno", "ud2", "mov r13, 0x8000000000000000", "or r12, r13"});
+    CHECK(pseudo_listing(inst::CvtFloatToU64{.f64 = false, .sat = true, .src = r(XMM2), .dst = r(RDX), .tmp_gpr = r(R8), .tmp_xmm = r(XMM15)}) == V{"mov r8d, 0x5F000000", "movd xmm15, r8d", "ucomiss xmm2, xmm15", "jnb", "jnp", "xor edx, edx", "jmp", "cvttss2si rdx, xmm2", "cmp rdx, 0x00", "jnl", "xor edx, edx", "jmp", "subss xmm15, xmm2", "cvttss2si rdx, xmm15", "neg rdx", "jno", "mov rdx, 0xFFFFFFFFFFFFFFFF", "jmp", "mov r8, 0x8000000000000000", "or rdx, r8"});
+}
+#endif

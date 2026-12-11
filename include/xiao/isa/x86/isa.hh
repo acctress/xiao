@@ -39,21 +39,6 @@ namespace xiao::x86_64
         return std::nullopt;
     }
 
-    [[nodiscard]] inline bool uses_float( const ir::IRFunction& fn ) noexcept
-    {
-        const auto is_fl = []( const ir::Type ty )
-        {
-            return ty == ir::Type::f32 || ty == ir::Type::f64;
-        };
-
-        return is_fl( fn.sig.ret )
-            || std::ranges::any_of( fn.values,
-                                    [ & ]( const ir::Value& value )
-                                    {
-                                        return is_fl( value.type );
-                                    } );
-    }
-
     struct X86Isa final : TargetIsa
     {
         X86Isa( ) = default;
@@ -71,10 +56,6 @@ namespace xiao::x86_64
 
         std::expected< CompiledCode, CodegenError > compile_function( ir::IRFunction& fn ) const override
         {
-            if ( uses_float( fn ) )
-                return std::unexpected( CodegenError { .kind     = CodegenError::Kind::Unsupported,
-                                                       .messages = { "floating point types are not supported yet" } } );
-
             if ( auto limit = exceeded_limit( fn ) )
                 return std::unexpected( CodegenError { .kind = CodegenError::Kind::ImplLimitExceeded, .messages = { std::move( *limit ) } } );
 

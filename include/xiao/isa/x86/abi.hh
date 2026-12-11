@@ -33,9 +33,7 @@ namespace xiao::x86_64 {
         static constexpr PReg k_win64_int_rets[]   = { RAX };
         static constexpr PReg k_win64_float_rets[] = { XMM0 };
 
-        [[nodiscard]] static ABISig compute_sysv(
-            std::span<const ir::Type> params,
-            std::span<const ir::Type> rets
+        [[nodiscard]] static ABISig compute_sysv( const std::span<const ir::Type> params, const std::span<const ir::Type> rets
         ) {
             ABISig sig;
             sig.stack_align = 16;
@@ -45,7 +43,7 @@ namespace xiao::x86_64 {
             int32_t  stack_off  = 0;
 
             for (const auto ty : params) {
-                if (is_float(ty)) {
+                if (ir::is_float(ty)) {
                     if (next_float < std::size(k_sysv_float_args)) {
                         sig.params.push_back({ k_sysv_float_args[next_float++], ty });
                     } else {
@@ -65,7 +63,7 @@ namespace xiao::x86_64 {
             sig.stack_arg_bytes = static_cast<uint32_t>(stack_off);
 
             for (const auto ty : rets) {
-                if (is_float(ty)) {
+                if (ir::is_float(ty)) {
                     sig.rets.push_back({ k_sysv_float_rets[0], ty });
                 } else {
                     sig.rets.push_back({ k_sysv_int_rets[0], ty });
@@ -86,7 +84,7 @@ namespace xiao::x86_64 {
             for (uint32_t i = 0; i < params.size(); ++i) {
                 const auto ty = params[i];
                 if (i < 4) {
-                    const auto preg = is_float(ty) ? k_win64_float_args[i]
+                    const auto preg = ir::is_float(ty) ? k_win64_float_args[i]
                                                    : k_win64_int_args[i];
                     sig.params.push_back({ preg, ty });
                 } else {
@@ -98,7 +96,7 @@ namespace xiao::x86_64 {
             sig.stack_arg_bytes = static_cast<uint32_t>(stack_off);
 
             for (const auto ty : rets) {
-                if (is_float(ty)) {
+                if (ir::is_float(ty)) {
                     sig.rets.push_back({ k_win64_float_rets[0], ty });
                 } else {
                     sig.rets.push_back({ k_win64_int_rets[0], ty });
@@ -108,9 +106,6 @@ namespace xiao::x86_64 {
             return sig;
         }
 
-        [[nodiscard]] static constexpr bool is_float(const ir::Type ty) noexcept {
-            return ty == ir::Type::f64;
-        }
     };
 
     [[nodiscard]] inline MachineEnv host_machine_env() noexcept

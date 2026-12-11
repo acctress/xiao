@@ -19,43 +19,61 @@ namespace xiao::x86_64
     [[nodiscard]] inline GprMem rsp_slot( const int32_t offset ) noexcept
     { return GprMem { AddressMode { .base = Reg::from_preg( RSP ), .disp = offset } }; }
 
+    [[nodiscard]] inline AddressMode rsp_addr( const int32_t offset ) noexcept
+    { return AddressMode { .base = Reg::from_preg( RSP ), .disp = offset }; }
+
     inline void emit_spill_load( MachBuffer< LabelUse >& buf, const PReg dst, const int32_t offset )
-    { inst::movq_rm { Reg::from_preg( dst ), rsp_slot( offset ) }.emit( buf ); }
+    {
+        if ( dst.rc( ) == RegClass::Float ) inst::movsd_rm { Reg::from_preg( dst ), rsp_addr( offset ) }.emit( buf );
+        else
+            inst::movq_rm { Reg::from_preg( dst ), rsp_slot( offset ) }.emit( buf );
+    }
 
     inline void emit_spill_store( MachBuffer< LabelUse >& buf, const int32_t offset, const PReg src )
-    { inst::movq_mr { rsp_slot( offset ), Reg::from_preg( src ) }.emit( buf ); }
-
-    inline void emit_move( MachBuffer< LabelUse >& buf, const FrameLayout& frame, const regalloc::Move& m )
     {
+        if ( src.rc( ) == RegClass::Float ) inst::movsd_mr { rsp_addr( offset ), Reg::from_preg( src ) }.emit( buf );
+        else
+            inst::movq_mr { rsp_slot( offset ), Reg::from_preg( src ) }.emit( buf );
+    }
+
+    inline void emit_move( MachBuffer< LabelUse >& buf, const FrameLayout& frame, const regalloc::Move& m, const RegClass rc )
+    {
+        const auto cls = static_cast< std::size_t >( rc );
         if ( m.from.is_reg( ) && m.to.is_reg( ) )
-            inst::movq_mr { GprMem { Reg::from_preg( m.to.preg ) }, Reg::from_preg( m.from.preg ) }.emit( buf );
+        {
+            if ( rc == RegClass::Float )
+                inst::movaps_rm { Reg::from_preg( m.to.preg ), XmmMem { Reg::from_preg( m.from.preg ) } }.emit( buf );
+            else
+                inst::movq_mr { GprMem { Reg::from_preg( m.to.preg ) }, Reg::from_preg( m.from.preg ) }.emit( buf );
+        }
         else if ( m.from.is_reg( ) )
             emit_spill_store( buf, frame.spill_offset( m.to.slot ), m.from.preg );
         else if ( m.to.is_reg( ) )
             emit_spill_load( buf, m.to.preg, frame.spill_offset( m.from.slot ) );
         else
         {
-            emit_spill_load( buf, frame.scratch[ 1 ], frame.spill_offset( m.from.slot ) );
-            emit_spill_store( buf, frame.spill_offset( m.to.slot ), frame.scratch[ 1 ] );
+            emit_spill_load( buf, frame.scratch[ cls ][ 1 ], frame.spill_offset( m.from.slot ) );
+            emit_spill_store( buf, frame.spill_offset( m.to.slot ), frame.scratch[ cls ][ 1 ] );
         }
     }
 
-    inline void emit_edits( MachBuffer< LabelUse >& buf, const FrameLayout& frame, const std::span< const regalloc::Edit > edits )
+    inline void emit_edits( MachBuffer< LabelUse >& buf, const FrameLayout& frame, const std::span< const RegClass > vclasses,
+                            const std::span< const regalloc::Edit > edits )
     {
         for ( auto e = edits.begin( ); e != edits.end( ); )
         {
-            std::vector< regalloc::Move > group;
-            auto                          end = e;
+            std::array< std::vector< regalloc::Move >, 2 > groups;
+            auto                                           end = e;
             for ( ; end != edits.end( ) && end->prio == e->prio; ++end )
+                groups[ static_cast< std::size_t >( vclasses[ end->vreg ] ) ].push_back( { end->from, end->to } );
+
+            for ( std::size_t c = 0; c < 2; ++c )
             {
-                assert( ( !end->from.is_reg( ) || end->from.preg.rc( ) == RegClass::Int )
-                        && ( !end->to.is_reg( ) || end->to.preg.rc( ) == RegClass::Int )
-                        && "[xiao::x86_64::emit_edits] float moves not supported YET" );
-                group.push_back( { end->from, end->to } );
+                if ( groups[ c ].empty( ) ) continue;
+                for ( const auto& m : regalloc::sequence_parallel_moves( std::move( groups[ c ] ),
+                                                                         regalloc::Allocation { .preg = frame.scratch[ c ][ 0 ] } ) )
+                    emit_move( buf, frame, m, static_cast< RegClass >( c ) );
             }
-            for ( const auto& m :
-                  regalloc::sequence_parallel_moves( std::move( group ), regalloc::Allocation { .preg = frame.scratch[ 0 ] } ) )
-                emit_move( buf, frame, m );
             e = end;
         }
     }
@@ -91,7 +109,7 @@ namespace xiao::x86_64
 
                 const auto edits_end = std::find_if( edit, allocs.edits.end( ),
                                                      [ & ]( const regalloc::Edit& e ) { return e.point != regalloc::before( i_idx ); } );
-                emit_edits( buf, frame, std::span< const regalloc::Edit > { edit, edits_end } );
+                emit_edits( buf, frame, vcode.vclasses, std::span< const regalloc::Edit > { edit, edits_end } );
                 edit = edits_end;
 
                 if ( const auto* jmp = vcode.insts[i_idx].inner.get_if< inst::Jmp >( ); jmp && jmp->target.id == bi + 1) continue;
@@ -108,13 +126,14 @@ namespace xiao::x86_64
                 if ( vcode.insts[ i_idx ].as_move( ) && cnt == 2 )
                 {
                     const auto& d = allocs.ops[ off ];
-                    const auto& s = allocs.ops[ off + 1 ];
-                    if ( d.is_spill( ) ? s.is_spill( ) && d.slot == s.slot : !s.is_spill( ) && d.preg == s.preg ) continue;
+                    if ( const auto& s = allocs.ops[ off + 1 ];
+                         d.is_spill( ) ? s.is_spill( ) && d.slot == s.slot : !s.is_spill( ) && d.preg == s.preg ) continue;
                 }
 
                 pregs.clear( );
-                std::array< Spilled, 2 > spills { };
-                std::size_t              n_spills { 0 };
+                std::array< Spilled, 4 >     spills { };
+                std::size_t                  n_spills { 0 };
+                std::array< std::size_t, 2 > n_class { };
 
                 for ( auto o { off }; o < off + cnt; ++o )
                 {
@@ -136,8 +155,9 @@ namespace xiao::x86_64
                                                } );
                     if ( s == used_end )
                     {
-                        assert( n_spills < spills.size( ) && "[xiao::x86_64::emit] more than two spilled vregs in one instruction" );
-                        spills[ n_spills ] = Spilled { .vreg = vr, .slot = a.slot, .scratch = frame.scratch[ n_spills ] };
+                        const auto cls = static_cast< std::size_t >( op.vreg( ).rc( ) );
+                        assert( n_class[ cls ] < 2 && "[xiao::x86_64::emit] more than two spilled vregs of one class in one instruction" );
+                        spills[ n_spills ] = Spilled { .vreg = vr, .slot = a.slot, .scratch = frame.scratch[ cls ][ n_class[ cls ]++ ] };
                         s                  = &spills[ n_spills++ ];
                     }
 

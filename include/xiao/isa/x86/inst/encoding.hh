@@ -63,6 +63,10 @@ namespace xiao::x86_64
             case CC::GE: return 0xD;
             case CC::LE: return 0xE;
             case CC::G: return 0xF;
+            case CC::O: return 0x0;
+            case CC::NO: return 0x1;
+            case CC::P: return 0xA;
+            case CC::NP: return 0xB;
         }
         return 0x4;
     }

@@ -10512,6 +10512,1106 @@ namespace xiao::x86_64::inst
         [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( dst.value ); }
     };
 
+    struct movaps_rm
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .bytes = { 0x0F, 0x28 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "movaps {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 128 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct movaps_mr
+    {
+        XmmMem dst { };
+        Reg    src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            visit_gpr_mem( self.dst, v, OperandKind::Def );
+            v.use( self.src );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .bytes = { 0x0F, 0x29 }, .len = 2 };
+            emit_rm( buf, op, src.as_preg( ), dst.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "movaps {}, {}", fmt_xmm_mem( dst, 128 ), fmt_xmm( src ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( dst.value ); }
+    };
+
+    struct movss_rm
+    {
+        Reg         dst { };
+        AddressMode src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_mem( self.src, v );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x10 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), GprMem { src }, false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "movss {}, {}", fmt_xmm( dst ), fmt_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return true; }
+    };
+
+    struct movss_mr
+    {
+        AddressMode dst { };
+        Reg         src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            visit_mem( self.dst, v );
+            v.use( self.src );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x11 }, .len = 2 };
+            emit_rm( buf, op, src.as_preg( ), GprMem { dst }, false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "movss {}, {}", fmt_mem( dst, 32 ), fmt_xmm( src ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return true; }
+    };
+
+    struct movsd_rm
+    {
+        Reg         dst { };
+        AddressMode src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_mem( self.src, v );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .bytes = { 0x0F, 0x10 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), GprMem { src }, false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "movsd {}, {}", fmt_xmm( dst ), fmt_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return true; }
+    };
+
+    struct movsd_mr
+    {
+        AddressMode dst { };
+        Reg         src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            visit_mem( self.dst, v );
+            v.use( self.src );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .bytes = { 0x0F, 0x11 }, .len = 2 };
+            emit_rm( buf, op, src.as_preg( ), GprMem { dst }, false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "movsd {}, {}", fmt_mem( dst, 64 ), fmt_xmm( src ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return true; }
+    };
+
+    struct movd_a
+    {
+        Reg    dst { };
+        GprMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .p66 = true, .bytes = { 0x0F, 0x6E }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src, false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "movd {}, {}", fmt_xmm( dst ), fmt_gpr_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct movq_a
+    {
+        Reg    dst { };
+        GprMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .p66 = true, .rex_w = true, .bytes = { 0x0F, 0x6E }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src, false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "movq {}, {}", fmt_xmm( dst ), fmt_gpr_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct movd_b
+    {
+        GprMem dst { };
+        Reg    src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            visit_gpr_mem( self.dst, v, OperandKind::Def );
+            v.use( self.src );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .p66 = true, .bytes = { 0x0F, 0x7E }, .len = 2 };
+            emit_rm( buf, op, src.as_preg( ), dst, false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "movd {}, {}", fmt_gpr_mem( dst, 32 ), fmt_xmm( src ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( dst.value ); }
+    };
+
+    struct movq_b
+    {
+        GprMem dst { };
+        Reg    src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            visit_gpr_mem( self.dst, v, OperandKind::Def );
+            v.use( self.src );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .p66 = true, .rex_w = true, .bytes = { 0x0F, 0x7E }, .len = 2 };
+            emit_rm( buf, op, src.as_preg( ), dst, false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "movq {}, {}", fmt_gpr_mem( dst, 64 ), fmt_xmm( src ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( dst.value ); }
+    };
+
+    struct addss
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x58 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "addss {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct subss
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x5C }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "subss {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct mulss
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x59 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "mulss {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct divss
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x5E }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "divss {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct minss
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x5D }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "minss {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct maxss
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x5F }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "maxss {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct sqrtss
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x51 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "sqrtss {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct cvtsi2ssl
+    {
+        Reg    dst { };
+        GprMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x2A }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src, false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "cvtsi2ss {}, {}", fmt_xmm( dst ), fmt_gpr_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct cvtsi2ssq
+    {
+        Reg    dst { };
+        GprMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .rex_w = true, .bytes = { 0x0F, 0x2A }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src, false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "cvtsi2ss {}, {}", fmt_xmm( dst ), fmt_gpr_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct cvttss2sil
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x2C }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "cvttss2si {}, {}", fmt_gpr( dst, 32 ), fmt_xmm_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct cvttss2siq
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .rex_w = true, .bytes = { 0x0F, 0x2C }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "cvttss2si {}, {}", fmt_gpr( dst, 64 ), fmt_xmm_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct addsd
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .bytes = { 0x0F, 0x58 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "addsd {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct subsd
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .bytes = { 0x0F, 0x5C }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "subsd {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct mulsd
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .bytes = { 0x0F, 0x59 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "mulsd {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct divsd
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .bytes = { 0x0F, 0x5E }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "divsd {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct minsd
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .bytes = { 0x0F, 0x5D }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "minsd {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct maxsd
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .bytes = { 0x0F, 0x5F }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "maxsd {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct sqrtsd
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .bytes = { 0x0F, 0x51 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "sqrtsd {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct cvtsi2sdl
+    {
+        Reg    dst { };
+        GprMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .bytes = { 0x0F, 0x2A }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src, false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "cvtsi2sd {}, {}", fmt_xmm( dst ), fmt_gpr_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct cvtsi2sdq
+    {
+        Reg    dst { };
+        GprMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .rex_w = true, .bytes = { 0x0F, 0x2A }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src, false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "cvtsi2sd {}, {}", fmt_xmm( dst ), fmt_gpr_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct cvttsd2sil
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .bytes = { 0x0F, 0x2C }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "cvttsd2si {}, {}", fmt_gpr( dst, 32 ), fmt_xmm_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct cvttsd2siq
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .rex_w = true, .bytes = { 0x0F, 0x2C }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "cvttsd2si {}, {}", fmt_gpr( dst, 64 ), fmt_xmm_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct cvtss2sd
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x5A }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "cvtss2sd {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct cvtsd2ss
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF2, .bytes = { 0x0F, 0x5A }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "cvtsd2ss {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct ucomiss
+    {
+        Reg    a { };
+        XmmMem b { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.use( self.a );
+            visit_gpr_mem( self.b, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .bytes = { 0x0F, 0x2E }, .len = 2 };
+            emit_rm( buf, op, a.as_preg( ), b.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "ucomiss {}, {}", fmt_xmm( a ), fmt_xmm_mem( b, 32 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( b.value ); }
+    };
+
+    struct ucomisd
+    {
+        Reg    a { };
+        XmmMem b { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.use( self.a );
+            visit_gpr_mem( self.b, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .p66 = true, .bytes = { 0x0F, 0x2E }, .len = 2 };
+            emit_rm( buf, op, a.as_preg( ), b.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "ucomisd {}, {}", fmt_xmm( a ), fmt_xmm_mem( b, 64 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( b.value ); }
+    };
+
+    struct andpd
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .p66 = true, .bytes = { 0x0F, 0x54 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "andpd {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 128 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct orpd
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .p66 = true, .bytes = { 0x0F, 0x56 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "orpd {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 128 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct xorpd
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .p66 = true, .bytes = { 0x0F, 0x57 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "xorpd {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 128 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct andps
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .bytes = { 0x0F, 0x54 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "andps {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 128 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct orps
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .bytes = { 0x0F, 0x56 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "orps {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 128 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct xorps
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.usedef( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .bytes = { 0x0F, 0x57 }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "xorps {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 128 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct movdqu_rm
+    {
+        Reg    dst { };
+        XmmMem src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x6F }, .len = 2 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "movdqu {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 128 ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct movdqu_mr
+    {
+        XmmMem dst { };
+        Reg    src { };
+
+        void visit( this auto& self, auto& v )
+        {
+            visit_gpr_mem( self.dst, v, OperandKind::Def );
+            v.use( self.src );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .rep = 0xF3, .bytes = { 0x0F, 0x7F }, .len = 2 };
+            emit_rm( buf, op, src.as_preg( ), dst.rm( ), false );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "movdqu {}, {}", fmt_xmm_mem( dst, 128 ), fmt_xmm( src ) );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( dst.value ); }
+    };
+
     enum class Kind : uint16_t
     {
         addw_mr,
@@ -10945,6 +12045,50 @@ namespace xiao::x86_64::inst
         sarq_m1,
         sarq_mc,
         sarq_mi8,
+        movaps_rm,
+        movaps_mr,
+        movss_rm,
+        movss_mr,
+        movsd_rm,
+        movsd_mr,
+        movd_a,
+        movq_a,
+        movd_b,
+        movq_b,
+        addss,
+        subss,
+        mulss,
+        divss,
+        minss,
+        maxss,
+        sqrtss,
+        cvtsi2ssl,
+        cvtsi2ssq,
+        cvttss2sil,
+        cvttss2siq,
+        addsd,
+        subsd,
+        mulsd,
+        divsd,
+        minsd,
+        maxsd,
+        sqrtsd,
+        cvtsi2sdl,
+        cvtsi2sdq,
+        cvttsd2sil,
+        cvttsd2siq,
+        cvtss2sd,
+        cvtsd2ss,
+        ucomiss,
+        ucomisd,
+        andpd,
+        orpd,
+        xorpd,
+        andps,
+        orps,
+        xorps,
+        movdqu_rm,
+        movdqu_mr,
         MovImm,
         Jmp,
         Jcc,
@@ -10955,9 +12099,14 @@ namespace xiao::x86_64::inst
         Trap,
         TrapIf,
         CheckedSRem,
+        XmmCmove,
+        XmmMinMax,
+        CvtU64ToFloat,
+        CvtFloatToSint,
+        CvtFloatToU64,
     };
 
-    inline constexpr std::size_t kind_count = 441;
+    inline constexpr std::size_t kind_count = 490;
 
     template < typename T >
     struct kind_of;
@@ -11393,6 +12542,50 @@ namespace xiao::x86_64::inst
     template <> struct kind_of< sarq_m1 > { static constexpr Kind value = Kind::sarq_m1; };
     template <> struct kind_of< sarq_mc > { static constexpr Kind value = Kind::sarq_mc; };
     template <> struct kind_of< sarq_mi8 > { static constexpr Kind value = Kind::sarq_mi8; };
+    template <> struct kind_of< movaps_rm > { static constexpr Kind value = Kind::movaps_rm; };
+    template <> struct kind_of< movaps_mr > { static constexpr Kind value = Kind::movaps_mr; };
+    template <> struct kind_of< movss_rm > { static constexpr Kind value = Kind::movss_rm; };
+    template <> struct kind_of< movss_mr > { static constexpr Kind value = Kind::movss_mr; };
+    template <> struct kind_of< movsd_rm > { static constexpr Kind value = Kind::movsd_rm; };
+    template <> struct kind_of< movsd_mr > { static constexpr Kind value = Kind::movsd_mr; };
+    template <> struct kind_of< movd_a > { static constexpr Kind value = Kind::movd_a; };
+    template <> struct kind_of< movq_a > { static constexpr Kind value = Kind::movq_a; };
+    template <> struct kind_of< movd_b > { static constexpr Kind value = Kind::movd_b; };
+    template <> struct kind_of< movq_b > { static constexpr Kind value = Kind::movq_b; };
+    template <> struct kind_of< addss > { static constexpr Kind value = Kind::addss; };
+    template <> struct kind_of< subss > { static constexpr Kind value = Kind::subss; };
+    template <> struct kind_of< mulss > { static constexpr Kind value = Kind::mulss; };
+    template <> struct kind_of< divss > { static constexpr Kind value = Kind::divss; };
+    template <> struct kind_of< minss > { static constexpr Kind value = Kind::minss; };
+    template <> struct kind_of< maxss > { static constexpr Kind value = Kind::maxss; };
+    template <> struct kind_of< sqrtss > { static constexpr Kind value = Kind::sqrtss; };
+    template <> struct kind_of< cvtsi2ssl > { static constexpr Kind value = Kind::cvtsi2ssl; };
+    template <> struct kind_of< cvtsi2ssq > { static constexpr Kind value = Kind::cvtsi2ssq; };
+    template <> struct kind_of< cvttss2sil > { static constexpr Kind value = Kind::cvttss2sil; };
+    template <> struct kind_of< cvttss2siq > { static constexpr Kind value = Kind::cvttss2siq; };
+    template <> struct kind_of< addsd > { static constexpr Kind value = Kind::addsd; };
+    template <> struct kind_of< subsd > { static constexpr Kind value = Kind::subsd; };
+    template <> struct kind_of< mulsd > { static constexpr Kind value = Kind::mulsd; };
+    template <> struct kind_of< divsd > { static constexpr Kind value = Kind::divsd; };
+    template <> struct kind_of< minsd > { static constexpr Kind value = Kind::minsd; };
+    template <> struct kind_of< maxsd > { static constexpr Kind value = Kind::maxsd; };
+    template <> struct kind_of< sqrtsd > { static constexpr Kind value = Kind::sqrtsd; };
+    template <> struct kind_of< cvtsi2sdl > { static constexpr Kind value = Kind::cvtsi2sdl; };
+    template <> struct kind_of< cvtsi2sdq > { static constexpr Kind value = Kind::cvtsi2sdq; };
+    template <> struct kind_of< cvttsd2sil > { static constexpr Kind value = Kind::cvttsd2sil; };
+    template <> struct kind_of< cvttsd2siq > { static constexpr Kind value = Kind::cvttsd2siq; };
+    template <> struct kind_of< cvtss2sd > { static constexpr Kind value = Kind::cvtss2sd; };
+    template <> struct kind_of< cvtsd2ss > { static constexpr Kind value = Kind::cvtsd2ss; };
+    template <> struct kind_of< ucomiss > { static constexpr Kind value = Kind::ucomiss; };
+    template <> struct kind_of< ucomisd > { static constexpr Kind value = Kind::ucomisd; };
+    template <> struct kind_of< andpd > { static constexpr Kind value = Kind::andpd; };
+    template <> struct kind_of< orpd > { static constexpr Kind value = Kind::orpd; };
+    template <> struct kind_of< xorpd > { static constexpr Kind value = Kind::xorpd; };
+    template <> struct kind_of< andps > { static constexpr Kind value = Kind::andps; };
+    template <> struct kind_of< orps > { static constexpr Kind value = Kind::orps; };
+    template <> struct kind_of< xorps > { static constexpr Kind value = Kind::xorps; };
+    template <> struct kind_of< movdqu_rm > { static constexpr Kind value = Kind::movdqu_rm; };
+    template <> struct kind_of< movdqu_mr > { static constexpr Kind value = Kind::movdqu_mr; };
     template <> struct kind_of< MovImm > { static constexpr Kind value = Kind::MovImm; };
     template <> struct kind_of< Jmp > { static constexpr Kind value = Kind::Jmp; };
     template <> struct kind_of< Jcc > { static constexpr Kind value = Kind::Jcc; };
@@ -11403,6 +12596,11 @@ namespace xiao::x86_64::inst
     template <> struct kind_of< Trap > { static constexpr Kind value = Kind::Trap; };
     template <> struct kind_of< TrapIf > { static constexpr Kind value = Kind::TrapIf; };
     template <> struct kind_of< CheckedSRem > { static constexpr Kind value = Kind::CheckedSRem; };
+    template <> struct kind_of< XmmCmove > { static constexpr Kind value = Kind::XmmCmove; };
+    template <> struct kind_of< XmmMinMax > { static constexpr Kind value = Kind::XmmMinMax; };
+    template <> struct kind_of< CvtU64ToFloat > { static constexpr Kind value = Kind::CvtU64ToFloat; };
+    template <> struct kind_of< CvtFloatToSint > { static constexpr Kind value = Kind::CvtFloatToSint; };
+    template <> struct kind_of< CvtFloatToU64 > { static constexpr Kind value = Kind::CvtFloatToU64; };
 
     template < typename T >
     concept member = requires { kind_of< std::remove_cvref_t< T > >::value; };
@@ -11843,6 +13041,50 @@ namespace xiao::x86_64::inst
         sarq_m1,
         sarq_mc,
         sarq_mi8,
+        movaps_rm,
+        movaps_mr,
+        movss_rm,
+        movss_mr,
+        movsd_rm,
+        movsd_mr,
+        movd_a,
+        movq_a,
+        movd_b,
+        movq_b,
+        addss,
+        subss,
+        mulss,
+        divss,
+        minss,
+        maxss,
+        sqrtss,
+        cvtsi2ssl,
+        cvtsi2ssq,
+        cvttss2sil,
+        cvttss2siq,
+        addsd,
+        subsd,
+        mulsd,
+        divsd,
+        minsd,
+        maxsd,
+        sqrtsd,
+        cvtsi2sdl,
+        cvtsi2sdq,
+        cvttsd2sil,
+        cvttsd2siq,
+        cvtss2sd,
+        cvtsd2ss,
+        ucomiss,
+        ucomisd,
+        andpd,
+        orpd,
+        xorpd,
+        andps,
+        orps,
+        xorps,
+        movdqu_rm,
+        movdqu_mr,
         MovImm,
         Jmp,
         Jcc,
@@ -11852,7 +13094,12 @@ namespace xiao::x86_64::inst
         DummyUse,
         Trap,
         TrapIf,
-        CheckedSRem
+        CheckedSRem,
+        XmmCmove,
+        XmmMinMax,
+        CvtU64ToFloat,
+        CvtFloatToSint,
+        CvtFloatToU64
     >;
 
     class MInst
@@ -12294,6 +13541,50 @@ namespace xiao::x86_64::inst
                 case Kind::sarq_m1: return std::forward< F >( f )( self.template get< sarq_m1 >( ) );
                 case Kind::sarq_mc: return std::forward< F >( f )( self.template get< sarq_mc >( ) );
                 case Kind::sarq_mi8: return std::forward< F >( f )( self.template get< sarq_mi8 >( ) );
+                case Kind::movaps_rm: return std::forward< F >( f )( self.template get< movaps_rm >( ) );
+                case Kind::movaps_mr: return std::forward< F >( f )( self.template get< movaps_mr >( ) );
+                case Kind::movss_rm: return std::forward< F >( f )( self.template get< movss_rm >( ) );
+                case Kind::movss_mr: return std::forward< F >( f )( self.template get< movss_mr >( ) );
+                case Kind::movsd_rm: return std::forward< F >( f )( self.template get< movsd_rm >( ) );
+                case Kind::movsd_mr: return std::forward< F >( f )( self.template get< movsd_mr >( ) );
+                case Kind::movd_a: return std::forward< F >( f )( self.template get< movd_a >( ) );
+                case Kind::movq_a: return std::forward< F >( f )( self.template get< movq_a >( ) );
+                case Kind::movd_b: return std::forward< F >( f )( self.template get< movd_b >( ) );
+                case Kind::movq_b: return std::forward< F >( f )( self.template get< movq_b >( ) );
+                case Kind::addss: return std::forward< F >( f )( self.template get< addss >( ) );
+                case Kind::subss: return std::forward< F >( f )( self.template get< subss >( ) );
+                case Kind::mulss: return std::forward< F >( f )( self.template get< mulss >( ) );
+                case Kind::divss: return std::forward< F >( f )( self.template get< divss >( ) );
+                case Kind::minss: return std::forward< F >( f )( self.template get< minss >( ) );
+                case Kind::maxss: return std::forward< F >( f )( self.template get< maxss >( ) );
+                case Kind::sqrtss: return std::forward< F >( f )( self.template get< sqrtss >( ) );
+                case Kind::cvtsi2ssl: return std::forward< F >( f )( self.template get< cvtsi2ssl >( ) );
+                case Kind::cvtsi2ssq: return std::forward< F >( f )( self.template get< cvtsi2ssq >( ) );
+                case Kind::cvttss2sil: return std::forward< F >( f )( self.template get< cvttss2sil >( ) );
+                case Kind::cvttss2siq: return std::forward< F >( f )( self.template get< cvttss2siq >( ) );
+                case Kind::addsd: return std::forward< F >( f )( self.template get< addsd >( ) );
+                case Kind::subsd: return std::forward< F >( f )( self.template get< subsd >( ) );
+                case Kind::mulsd: return std::forward< F >( f )( self.template get< mulsd >( ) );
+                case Kind::divsd: return std::forward< F >( f )( self.template get< divsd >( ) );
+                case Kind::minsd: return std::forward< F >( f )( self.template get< minsd >( ) );
+                case Kind::maxsd: return std::forward< F >( f )( self.template get< maxsd >( ) );
+                case Kind::sqrtsd: return std::forward< F >( f )( self.template get< sqrtsd >( ) );
+                case Kind::cvtsi2sdl: return std::forward< F >( f )( self.template get< cvtsi2sdl >( ) );
+                case Kind::cvtsi2sdq: return std::forward< F >( f )( self.template get< cvtsi2sdq >( ) );
+                case Kind::cvttsd2sil: return std::forward< F >( f )( self.template get< cvttsd2sil >( ) );
+                case Kind::cvttsd2siq: return std::forward< F >( f )( self.template get< cvttsd2siq >( ) );
+                case Kind::cvtss2sd: return std::forward< F >( f )( self.template get< cvtss2sd >( ) );
+                case Kind::cvtsd2ss: return std::forward< F >( f )( self.template get< cvtsd2ss >( ) );
+                case Kind::ucomiss: return std::forward< F >( f )( self.template get< ucomiss >( ) );
+                case Kind::ucomisd: return std::forward< F >( f )( self.template get< ucomisd >( ) );
+                case Kind::andpd: return std::forward< F >( f )( self.template get< andpd >( ) );
+                case Kind::orpd: return std::forward< F >( f )( self.template get< orpd >( ) );
+                case Kind::xorpd: return std::forward< F >( f )( self.template get< xorpd >( ) );
+                case Kind::andps: return std::forward< F >( f )( self.template get< andps >( ) );
+                case Kind::orps: return std::forward< F >( f )( self.template get< orps >( ) );
+                case Kind::xorps: return std::forward< F >( f )( self.template get< xorps >( ) );
+                case Kind::movdqu_rm: return std::forward< F >( f )( self.template get< movdqu_rm >( ) );
+                case Kind::movdqu_mr: return std::forward< F >( f )( self.template get< movdqu_mr >( ) );
                 case Kind::MovImm: return std::forward< F >( f )( self.template get< MovImm >( ) );
                 case Kind::Jmp: return std::forward< F >( f )( self.template get< Jmp >( ) );
                 case Kind::Jcc: return std::forward< F >( f )( self.template get< Jcc >( ) );
@@ -12304,6 +13595,11 @@ namespace xiao::x86_64::inst
                 case Kind::Trap: return std::forward< F >( f )( self.template get< Trap >( ) );
                 case Kind::TrapIf: return std::forward< F >( f )( self.template get< TrapIf >( ) );
                 case Kind::CheckedSRem: return std::forward< F >( f )( self.template get< CheckedSRem >( ) );
+                case Kind::XmmCmove: return std::forward< F >( f )( self.template get< XmmCmove >( ) );
+                case Kind::XmmMinMax: return std::forward< F >( f )( self.template get< XmmMinMax >( ) );
+                case Kind::CvtU64ToFloat: return std::forward< F >( f )( self.template get< CvtU64ToFloat >( ) );
+                case Kind::CvtFloatToSint: return std::forward< F >( f )( self.template get< CvtFloatToSint >( ) );
+                case Kind::CvtFloatToU64: return std::forward< F >( f )( self.template get< CvtFloatToU64 >( ) );
             }
             std::unreachable( );
         }
@@ -12802,6 +14098,50 @@ namespace xiao::x86_64::inst
             alignof( sarq_m1 ),
             alignof( sarq_mc ),
             alignof( sarq_mi8 ),
+            alignof( movaps_rm ),
+            alignof( movaps_mr ),
+            alignof( movss_rm ),
+            alignof( movss_mr ),
+            alignof( movsd_rm ),
+            alignof( movsd_mr ),
+            alignof( movd_a ),
+            alignof( movq_a ),
+            alignof( movd_b ),
+            alignof( movq_b ),
+            alignof( addss ),
+            alignof( subss ),
+            alignof( mulss ),
+            alignof( divss ),
+            alignof( minss ),
+            alignof( maxss ),
+            alignof( sqrtss ),
+            alignof( cvtsi2ssl ),
+            alignof( cvtsi2ssq ),
+            alignof( cvttss2sil ),
+            alignof( cvttss2siq ),
+            alignof( addsd ),
+            alignof( subsd ),
+            alignof( mulsd ),
+            alignof( divsd ),
+            alignof( minsd ),
+            alignof( maxsd ),
+            alignof( sqrtsd ),
+            alignof( cvtsi2sdl ),
+            alignof( cvtsi2sdq ),
+            alignof( cvttsd2sil ),
+            alignof( cvttsd2siq ),
+            alignof( cvtss2sd ),
+            alignof( cvtsd2ss ),
+            alignof( ucomiss ),
+            alignof( ucomisd ),
+            alignof( andpd ),
+            alignof( orpd ),
+            alignof( xorpd ),
+            alignof( andps ),
+            alignof( orps ),
+            alignof( xorps ),
+            alignof( movdqu_rm ),
+            alignof( movdqu_mr ),
             alignof( MovImm ),
             alignof( Jmp ),
             alignof( Jcc ),
@@ -12811,7 +14151,12 @@ namespace xiao::x86_64::inst
             alignof( DummyUse ),
             alignof( Trap ),
             alignof( TrapIf ),
-            alignof( CheckedSRem )
+            alignof( CheckedSRem ),
+            alignof( XmmCmove ),
+            alignof( XmmMinMax ),
+            alignof( CvtU64ToFloat ),
+            alignof( CvtFloatToSint ),
+            alignof( CvtFloatToU64 )
         } );
 
         static constexpr std::size_t storage_size = std::max( {
@@ -13246,6 +14591,50 @@ namespace xiao::x86_64::inst
             sizeof( sarq_m1 ),
             sizeof( sarq_mc ),
             sizeof( sarq_mi8 ),
+            sizeof( movaps_rm ),
+            sizeof( movaps_mr ),
+            sizeof( movss_rm ),
+            sizeof( movss_mr ),
+            sizeof( movsd_rm ),
+            sizeof( movsd_mr ),
+            sizeof( movd_a ),
+            sizeof( movq_a ),
+            sizeof( movd_b ),
+            sizeof( movq_b ),
+            sizeof( addss ),
+            sizeof( subss ),
+            sizeof( mulss ),
+            sizeof( divss ),
+            sizeof( minss ),
+            sizeof( maxss ),
+            sizeof( sqrtss ),
+            sizeof( cvtsi2ssl ),
+            sizeof( cvtsi2ssq ),
+            sizeof( cvttss2sil ),
+            sizeof( cvttss2siq ),
+            sizeof( addsd ),
+            sizeof( subsd ),
+            sizeof( mulsd ),
+            sizeof( divsd ),
+            sizeof( minsd ),
+            sizeof( maxsd ),
+            sizeof( sqrtsd ),
+            sizeof( cvtsi2sdl ),
+            sizeof( cvtsi2sdq ),
+            sizeof( cvttsd2sil ),
+            sizeof( cvttsd2siq ),
+            sizeof( cvtss2sd ),
+            sizeof( cvtsd2ss ),
+            sizeof( ucomiss ),
+            sizeof( ucomisd ),
+            sizeof( andpd ),
+            sizeof( orpd ),
+            sizeof( xorpd ),
+            sizeof( andps ),
+            sizeof( orps ),
+            sizeof( xorps ),
+            sizeof( movdqu_rm ),
+            sizeof( movdqu_mr ),
             sizeof( MovImm ),
             sizeof( Jmp ),
             sizeof( Jcc ),
@@ -13255,7 +14644,12 @@ namespace xiao::x86_64::inst
             sizeof( DummyUse ),
             sizeof( Trap ),
             sizeof( TrapIf ),
-            sizeof( CheckedSRem )
+            sizeof( CheckedSRem ),
+            sizeof( XmmCmove ),
+            sizeof( XmmMinMax ),
+            sizeof( CvtU64ToFloat ),
+            sizeof( CvtFloatToSint ),
+            sizeof( CvtFloatToU64 )
         } );
 
         template < typename T >

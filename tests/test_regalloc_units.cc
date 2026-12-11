@@ -682,15 +682,17 @@ TEST_CASE( "allocation order lists preferred then non preferred and skips scratc
     const std::vector< PReg > win_int { x86_64::RAX, x86_64::RCX, x86_64::RDX, x86_64::R8,  x86_64::R9,  x86_64::RBX,
                                         x86_64::RSI, x86_64::RDI, x86_64::R12, x86_64::R13, x86_64::R14, x86_64::R15 };
     CHECK( win[ 0 ] == win_int );
-    CHECK( win[ 1 ].size( ) == 5 );
-    CHECK( std::ranges::find( win[ 1 ], x86_64::XMM4 ) == win[ 1 ].end( ) );
+    CHECK( win[ 1 ].size( ) == 14 );
+    CHECK( std::ranges::find( win[ 1 ], x86_64::XMM14 ) == win[ 1 ].end( ) );
+    CHECK( std::ranges::find( win[ 1 ], x86_64::XMM15 ) == win[ 1 ].end( ) );
 
     const auto                sysv = regalloc::allocation_order( x86_64::sysv_env( ) );
     const std::vector< PReg > sysv_int { x86_64::RAX, x86_64::RCX, x86_64::RDX, x86_64::RSI, x86_64::RDI, x86_64::R8,
                                          x86_64::R9,  x86_64::RBX, x86_64::R12, x86_64::R13, x86_64::R14, x86_64::R15 };
     CHECK( sysv[ 0 ] == sysv_int );
-    CHECK( sysv[ 1 ].size( ) == 15 );
+    CHECK( sysv[ 1 ].size( ) == 14 );
     CHECK( std::ranges::find( sysv[ 1 ], x86_64::XMM14 ) == sysv[ 1 ].end( ) );
+    CHECK( std::ranges::find( sysv[ 1 ], x86_64::XMM15 ) == sysv[ 1 ].end( ) );
 
     static constexpr PReg     pref[]    = { x86_64::RAX, x86_64::RCX, x86_64::RAX };
     static constexpr PReg     nonpref[] = { x86_64::RCX, x86_64::RBX, x86_64::R10 };

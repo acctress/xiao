@@ -288,7 +288,7 @@ TEST_CASE( "x86 is_mem_access when an operand is memory", "[x86][inst]" )
     CHECK_FALSE( X86Inst { inst::leaq_rm { } }.is_mem_access( ) );
 }
 
-TEST_CASE( "x86 as_move only recognises a register to register movq_mr", "[x86][inst]" )
+TEST_CASE( "x86 as_move only recognises register to register movq_mr and movaps_rm", "[x86][inst]" )
 {
     const auto m = X86Inst { inst::movq_mr { rm( v( 200 ) ), p( RCX ) } }.as_move( );
     REQUIRE( m.has_value( ) );
@@ -298,7 +298,7 @@ TEST_CASE( "x86 as_move only recognises a register to register movq_mr", "[x86][
     std::size_t moves { 0 };
     for ( const auto& i : every_kind( ) )
         if ( i.as_move( ) ) ++moves;
-    CHECK( moves == 1 );
+    CHECK( moves == 2 );
     CHECK_FALSE( X86Inst {
         inst::movq_mr { mem( { .base = v( 201 ) } ), v( 200 ) }
     }

@@ -1082,7 +1082,7 @@ TEST_CASE("lower f64 values get float vregs", "[lower][vclasses]") {
     REQUIRE(l.vc.vclasses.size( ) == 131);
     CHECK(l.vc.vclasses[ 128 ] == RegClass::Float);
     CHECK(l.vc.vclasses[ 129 ] == RegClass::Int);
-    CHECK(listing( l.vc ) == Listing { "mov v128, xmm0", "mov v129, rdx", "ret" });
+    CHECK(listing( l.vc ) == Listing { "movaps v128, xmm0", "mov v129, rdx", "ret" });
 }
 
 TEST_CASE("lower operand ranges cover every operand exactly once", "[lower][vcode]") {

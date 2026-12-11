@@ -67,9 +67,9 @@ namespace xiao::x86_64
 
     inline constexpr PReg k_int_scratch[] = { R10, R11 };
 
-    inline constexpr PReg k_sysv_float_scratch[] = { XMM14 };
+    inline constexpr PReg k_sysv_float_scratch[] = { XMM14, XMM15 };
 
-    inline constexpr PReg k_win64_float_scratch[] = { XMM4 };
+    inline constexpr PReg k_win64_float_scratch[] = { XMM14, XMM15 };
 
     //! @brief Construct a MachineEnv for System V AMD64 ABI
     [[nodiscard]] inline codegen::MachineEnv sysv_env( ) noexcept
@@ -86,7 +86,7 @@ namespace xiao::x86_64
     {
         return {
             .preferred     = {    k_win64_preferred_int,     k_win64_preferred_float},
-            .non_preferred = {k_win64_non_preferred_int, std::span< const PReg > { }},
+            .non_preferred = {k_win64_non_preferred_int, k_win64_non_preferred_float},
             .scratch       = {            k_int_scratch,       k_win64_float_scratch},
         };
     }

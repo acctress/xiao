@@ -25,7 +25,11 @@ namespace xiao::x86_64
         B,
         BE,
         A,
-        AE
+        AE,
+        O,
+        NO,
+        P,
+        NP
     };
 
     enum class RelocDistance : uint8_t
@@ -76,6 +80,22 @@ namespace xiao::x86_64
         explicit GprMem( const Reg reg ) noexcept : value { reg } { }
 
         explicit GprMem( const AddressMode& mem ) noexcept : value { mem } { }
+    };
+
+    struct XmmMem
+    {
+        std::variant< Reg, AddressMode > value { };
+
+        XmmMem( ) = default;
+
+        explicit XmmMem( const Reg reg ) noexcept : value { reg } { }
+
+        explicit XmmMem( const AddressMode& mem ) noexcept : value { mem } { }
+
+        [[nodiscard]] GprMem rm( ) const noexcept
+        {
+            return std::visit( []( const auto& x ) { return GprMem { x }; }, value );
+        }
     };
 
     template < typename M, typename V >

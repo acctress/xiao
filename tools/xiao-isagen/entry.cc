@@ -57,6 +57,8 @@ namespace
         {
             case isagen::Kind::Gpr: return "r";
             case isagen::Kind::GprMem: return "rm";
+            case isagen::Kind::Xmm: return "xmm";
+            case isagen::Kind::XmmMem: return "xmm_m";
             case isagen::Kind::Mem: return "m";
             case isagen::Kind::Imm: return "imm";
             case isagen::Kind::Cond: return "cc";

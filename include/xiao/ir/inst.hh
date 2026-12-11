@@ -6,6 +6,9 @@
 
 #include <xiao/ir/value.hh>
 
+#include <iterator>
+#include <string_view>
+
 namespace xiao::ir
 {
     //! @brief An enum of all IR instruction opcodes.
@@ -53,6 +56,27 @@ namespace xiao::ir
         trap,
         trapz,
         trapnz,
+        f32const,
+        f64const,
+        bitcast,
+        fadd,
+        fsub,
+        fmul,
+        fdiv,
+        fneg,
+        fabs,
+        sqrt,
+        fmin,
+        fmax,
+        fcmp,
+        fcvt_from_sint,
+        fcvt_from_uint,
+        fcvt_to_sint,
+        fcvt_to_uint,
+        fcvt_to_sint_sat,
+        fcvt_to_uint_sat,
+        fpromote,
+        fdemote,
     };
 
     enum class TrapCode : uint16_t
@@ -76,6 +100,24 @@ namespace xiao::ir
         sle,
         sgt,
         sge,
+        ult,
+        ule,
+        ugt,
+        uge
+    };
+
+    enum class FloatCC : uint8_t
+    {
+        ord,
+        uno,
+        eq,
+        ne,
+        one,
+        ueq,
+        lt,
+        le,
+        gt,
+        ge,
         ult,
         ule,
         ugt,
@@ -110,6 +152,9 @@ namespace xiao::ir
 
     [[nodiscard]] constexpr TrapCode trap_code( const IRInst& inst ) noexcept
     { return static_cast< TrapCode >( static_cast< uint16_t >( inst.imm ) ); }
+
+    [[nodiscard]] constexpr FloatCC float_cc( const IRInst& inst ) noexcept
+    { return static_cast< FloatCC >( inst.imm ); }
 } // namespace xiao::ir
 
 template <>
@@ -165,8 +210,43 @@ struct std::formatter< xiao::ir::IROp >
             case trap: return std::format_to( ctx.out( ), "trap" );
             case trapz: return std::format_to( ctx.out( ), "trapz" );
             case trapnz: return std::format_to( ctx.out( ), "trapnz" );
+            case f32const: return std::format_to( ctx.out( ), "f32const" );
+            case f64const: return std::format_to( ctx.out( ), "f64const" );
+            case bitcast: return std::format_to( ctx.out( ), "bitcast" );
+            case fadd: return std::format_to( ctx.out( ), "fadd" );
+            case fsub: return std::format_to( ctx.out( ), "fsub" );
+            case fmul: return std::format_to( ctx.out( ), "fmul" );
+            case fdiv: return std::format_to( ctx.out( ), "fdiv" );
+            case fneg: return std::format_to( ctx.out( ), "fneg" );
+            case fabs: return std::format_to( ctx.out( ), "fabs" );
+            case sqrt: return std::format_to( ctx.out( ), "sqrt" );
+            case fmin: return std::format_to( ctx.out( ), "fmin" );
+            case fmax: return std::format_to( ctx.out( ), "fmax" );
+            case fcmp: return std::format_to( ctx.out( ), "fcmp" );
+            case fcvt_from_sint: return std::format_to( ctx.out( ), "fcvt_from_sint" );
+            case fcvt_from_uint: return std::format_to( ctx.out( ), "fcvt_from_uint" );
+            case fcvt_to_sint: return std::format_to( ctx.out( ), "fcvt_to_sint" );
+            case fcvt_to_uint: return std::format_to( ctx.out( ), "fcvt_to_uint" );
+            case fcvt_to_sint_sat: return std::format_to( ctx.out( ), "fcvt_to_sint_sat" );
+            case fcvt_to_uint_sat: return std::format_to( ctx.out( ), "fcvt_to_uint_sat" );
+            case fpromote: return std::format_to( ctx.out( ), "fpromote" );
+            case fdemote: return std::format_to( ctx.out( ), "fdemote" );
         }
         return ctx.out( );
+    }
+};
+
+template <>
+struct std::formatter< xiao::ir::FloatCC >
+{
+    constexpr auto parse( auto& ctx )
+    { return ctx.begin( ); }
+
+    auto format( xiao::ir::FloatCC cc, auto& ctx ) const
+    {
+        constexpr std::string_view names[] = { "ord", "uno", "eq", "ne", "one", "ueq", "lt", "le", "gt", "ge", "ult", "ule", "ugt", "uge" };
+        const auto                 i       = static_cast< std::size_t >( cc );
+        return std::format_to( ctx.out( ), "{}", i < std::size( names ) ? names[ i ] : std::string_view { "?" } );
     }
 };
 

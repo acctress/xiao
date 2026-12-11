@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <bit>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -106,22 +107,19 @@ namespace xt {
         jit::JITModule mod;
 
         [[nodiscard]] module::FuncId import(const std::string_view name, const Type ret,
-                                            const std::vector<Type> &params) {
+                                            const std::vector<Type> &params,
+                                            const codegen::CallConv cc = codegen::host_call_conv()) {
             const auto id = mod.declare_function(name, module::Linkage::Import,
-                                                 module::Signature{
-                                                     .params = params, .ret = ret, .cc = codegen::host_call_conv()
-                                                 });
+                                                 module::Signature{.params = params, .ret = ret, .cc = cc});
             REQUIRE(id.has_value( ));
             return *id;
         }
 
         [[nodiscard]] module::FuncId declare(const std::string_view name, const Type ret,
                                              const std::vector<Type> &params,
-                                             const module::Linkage linkage = module::Linkage::Export) {
-            const auto id = mod.declare_function(name, linkage,
-                                                 module::Signature{
-                                                     .params = params, .ret = ret, .cc = codegen::host_call_conv()
-                                                 });
+                                             const module::Linkage linkage = module::Linkage::Export,
+                                             const codegen::CallConv cc = codegen::host_call_conv()) {
+            const auto id = mod.declare_function(name, linkage, module::Signature{.params = params, .ret = ret, .cc = cc});
             REQUIRE(id.has_value( ));
             return *id;
         }
@@ -203,6 +201,82 @@ namespace xt {
     struct InterpError : std::runtime_error {
         using std::runtime_error::runtime_error;
     };
+
+    struct FloatTrap : InterpError {
+        ir::TrapCode code;
+
+        FloatTrap(const ir::TrapCode c) : InterpError{"float conversion trap"}, code{c} {}
+    };
+
+    template<typename F>
+    [[nodiscard]] F as_float(const uint64_t bits) noexcept {
+        if constexpr (sizeof(F) == 4) return std::bit_cast<F>(static_cast<uint32_t>(bits));
+        else return std::bit_cast<F>(bits);
+    }
+
+    template<typename F>
+    [[nodiscard]] uint64_t float_bits(const F v) noexcept {
+        if constexpr (sizeof(F) == 4) return std::bit_cast<uint32_t>(v);
+        else return std::bit_cast<uint64_t>(v);
+    }
+
+    template<typename F>
+    [[nodiscard]] F float_min_max(const F a, const F b, const bool is_min) noexcept {
+        if (std::isnan(a)) return a + b;
+        if (std::isnan(b)) return b + a;
+        if (a == b) return std::signbit(a) == is_min ? a : b;
+        return (a < b) == is_min ? a : b;
+    }
+
+    template<typename F>
+    [[nodiscard]] bool float_compare(const ir::FloatCC cc, const F a, const F b) noexcept {
+        const bool u = std::isnan(a) || std::isnan(b);
+        switch (cc) {
+            case ir::FloatCC::ord: return !u;
+            case ir::FloatCC::uno: return u;
+            case ir::FloatCC::eq: return !u && a == b;
+            case ir::FloatCC::ne: return u || a != b;
+            case ir::FloatCC::one: return !u && a != b;
+            case ir::FloatCC::ueq: return u || a == b;
+            case ir::FloatCC::lt: return !u && a < b;
+            case ir::FloatCC::le: return !u && a <= b;
+            case ir::FloatCC::gt: return !u && a > b;
+            case ir::FloatCC::ge: return !u && a >= b;
+            case ir::FloatCC::ult: return u || a < b;
+            case ir::FloatCC::ule: return u || a <= b;
+            case ir::FloatCC::ugt: return u || a > b;
+            case ir::FloatCC::uge: return u || a >= b;
+        }
+        return false;
+    }
+
+    template<typename F>
+    [[nodiscard]] uint64_t float_to_int(const F x, const Type to, const bool is_signed, const bool sat) {
+        const auto w = ir::bit_width(to);
+        const double lo = is_signed ? -std::ldexp(1.0, w - 1) : 0.0;
+        const double hi_excl = std::ldexp(1.0, is_signed ? w - 1 : w);
+        if (std::isnan(x)) {
+            if (sat) return 0;
+            throw FloatTrap{ir::TrapCode::bad_conversion_to_integer};
+        }
+        const double t = std::trunc(static_cast<double>(x));
+        if (t < lo) {
+            if (!sat) throw FloatTrap{ir::TrapCode::integer_overflow};
+            return is_signed ? mask(to, uint64_t{1} << (w - 1)) : 0;
+        }
+        if (t >= hi_excl) {
+            if (!sat) throw FloatTrap{ir::TrapCode::integer_overflow};
+            return is_signed ? mask(to, (uint64_t{1} << (w - 1)) - 1) : mask(to, ~uint64_t{0});
+        }
+        if (is_signed) return mask(to, static_cast<uint64_t>(static_cast<int64_t>(t)));
+        return mask(to, static_cast<uint64_t>(t));
+    }
+
+    template<typename F>
+    [[nodiscard]] uint64_t int_to_float(const uint64_t v, const Type from, const bool is_signed) noexcept {
+        if (is_signed) return float_bits(static_cast<F>(static_cast<int64_t>(sext(from, v))));
+        return float_bits(static_cast<F>(mask(from, v)));
+    }
 
     struct Interp {
         std::function<uint64_t(uint32_t, std::span<const uint64_t>)> call{};
@@ -402,6 +476,62 @@ namespace xt {
                         }
                         case select: set(get(op(i, 0)) != 0 ? get(op(i, 1)) : get(op(i, 2)));
                             break;
+                        case f32const:
+                        case f64const: set(i.imm);
+                            break;
+                        case bitcast: set(get(op(i, 0)));
+                            break;
+                        case fadd:
+                        case fsub:
+                        case fmul:
+                        case fdiv:
+                        case fmin:
+                        case fmax:
+                        case fneg:
+                        case fabs:
+                        case sqrt:
+                        case fcmp:
+                        case fcvt_to_sint:
+                        case fcvt_to_uint:
+                        case fcvt_to_sint_sat:
+                        case fcvt_to_uint_sat:
+                        case fdemote:
+                        case fpromote: {
+                            const auto run_float = [ & ]<typename F>(F) {
+                                const auto a = as_float<F>(get(op(i, 0)));
+                                const auto c = i.ops_count > 1 ? as_float<F>(get(op(i, 1))) : F{};
+                                const auto sign = uint64_t{1} << (sizeof(F) * 8 - 1);
+                                switch (i.op) {
+                                    case fadd: return float_bits<F>(a + c);
+                                    case fsub: return float_bits<F>(a - c);
+                                    case fmul: return float_bits<F>(a * c);
+                                    case fdiv: return float_bits<F>(a / c);
+                                    case fmin: return float_bits<F>(float_min_max(a, c, true));
+                                    case fmax: return float_bits<F>(float_min_max(a, c, false));
+                                    case fneg: return get(op(i, 0)) ^ sign;
+                                    case fabs: return get(op(i, 0)) & (sign - 1);
+                                    case sqrt: return float_bits<F>(std::sqrt(a));
+                                    case fcmp: return uint64_t{float_compare(ir::float_cc(i), a, c)};
+                                    case fcvt_to_sint: return float_to_int(a, rty, true, false);
+                                    case fcvt_to_uint: return float_to_int(a, rty, false, false);
+                                    case fcvt_to_sint_sat: return float_to_int(a, rty, true, true);
+                                    case fcvt_to_uint_sat: return float_to_int(a, rty, false, true);
+                                    case fdemote: return float_bits(static_cast<float>(a));
+                                    case fpromote: return float_bits(static_cast<double>(a));
+                                    default: throw InterpError{"float op"};
+                                }
+                            };
+                            if (ty(op(i, 0)) == Type::f32) set(run_float(float{}));
+                            else set(run_float(double{}));
+                            break;
+                        }
+                        case fcvt_from_sint:
+                        case fcvt_from_uint: {
+                            const auto v = get(op(i, 0));
+                            const bool s = i.op == fcvt_from_sint;
+                            set(rty == Type::f32 ? int_to_float<float>(v, ty(op(i, 0)), s) : int_to_float<double>(v, ty(op(i, 0)), s));
+                            break;
+                        }
                         case uextend: set(get(op(i, 0)));
                             break;
                         case sextend: set(sext(ty(op(i, 0)), get(op(i, 0))));

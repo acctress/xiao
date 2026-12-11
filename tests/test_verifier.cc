@@ -337,18 +337,18 @@ TEST_CASE("verifier rejects a load through a non pointer", "[verifier]") {
     CHECK(errs == Errs { std::format( "load: address is {}, expected ptr", addr ) });
 }
 
-TEST_CASE("verifier rejects a load of a non integer type", "[verifier]") {
-    const Type ty = GENERATE(Type::f32, Type::f64, Type::unit);
+TEST_CASE("verifier rejects a load of a unit type", "[verifier]") {
+    const Type ty = Type::unit;
     const auto errs = errors_of(Type::unit, {Type::ptr},
                                 [ & ](ir::IRBuilder &b) {
                                     (void) b.load(ty, b.param(0));
                                     b.ret();
                                 });
-    CHECK(errs == Errs { std::format( "load.{}: only integer loads supported YET", ty ) });
+    CHECK(errs == Errs { std::format( "load.{}: expected an integer or float type", ty ) });
 }
 
-TEST_CASE("verifier accepts loads of every integer type", "[verifier]") {
-    const Type ty = GENERATE(Type::i8, Type::i16, Type::i32, Type::i64, Type::ptr);
+TEST_CASE("verifier accepts loads of every integer and float type", "[verifier]") {
+    const Type ty = GENERATE(Type::i8, Type::i16, Type::i32, Type::i64, Type::ptr, Type::f32, Type::f64);
     const auto errs = errors_of(Type::unit, {Type::ptr},
                                 [ & ](ir::IRBuilder &b) {
                                     b.store(b.load(ty, b.param(0), -16), b.param(0), 16);
@@ -381,23 +381,23 @@ TEST_CASE("verifier rejects a store through a non pointer", "[verifier]") {
     CHECK(errs == Errs { "store: address is i64, expected ptr" });
 }
 
-TEST_CASE("verifier rejects a store of a non integer value", "[verifier]") {
+TEST_CASE("verifier accepts a store of a float value", "[verifier]") {
     const Type ty = GENERATE(Type::f32, Type::f64);
     const auto errs = errors_of(Type::unit, {ty, Type::ptr},
                                 [](ir::IRBuilder &b) {
                                     b.store(b.param(0), b.param(1));
                                     b.ret();
                                 });
-    CHECK(errs == Errs { std::format( "store.{}: only integer stores supported YET", ty ) });
+    CHECK(errs.empty( ));
 }
 
-TEST_CASE("verifier rejects a store with both a bad address and a bad value", "[verifier]") {
+TEST_CASE("verifier rejects a float store through a non pointer", "[verifier]") {
     const auto errs = errors_of(Type::unit, {Type::f64, Type::i32},
                                 [](ir::IRBuilder &b) {
                                     b.store(b.param(0), b.param(1));
                                     b.ret();
                                 });
-    CHECK(errs == Errs { "store: address is i32, expected ptr", "store.f64: only integer stores supported YET" });
+    CHECK(errs == Errs { "store: address is i32, expected ptr" });
 }
 
 TEST_CASE("verifier rejects iconst of a non integer type", "[verifier]") {

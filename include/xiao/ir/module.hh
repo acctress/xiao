@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <bit>
 #include <format>
 #include <optional>
 #include <string>
@@ -375,6 +376,29 @@ namespace xiao::ir
                                 std::format_to( out, "return\n" );
                             break;
                         case IROp::trap: std::format_to( out, "trap {}\n", trap_code( in ) ); break;
+                        case IROp::f32const:
+                            std::format_to( out, "{}f32const {:a}\n", res, std::bit_cast< float >( static_cast< uint32_t >( in.imm ) ) );
+                            break;
+                        case IROp::f64const: std::format_to( out, "{}f64const {:a}\n", res, std::bit_cast< double >( in.imm ) ); break;
+                        case IROp::fadd:
+                        case IROp::fsub:
+                        case IROp::fmul:
+                        case IROp::fdiv:
+                        case IROp::fmin:
+                        case IROp::fmax: std::format_to( out, "{}{} {}, {}\n", res, in.op, a( 0 ), a( 1 ) ); break;
+                        case IROp::fneg:
+                        case IROp::fabs:
+                        case IROp::sqrt:
+                        case IROp::fpromote:
+                        case IROp::fdemote: std::format_to( out, "{}{} {}\n", res, in.op, a( 0 ) ); break;
+                        case IROp::bitcast:
+                        case IROp::fcvt_from_sint:
+                        case IROp::fcvt_from_uint:
+                        case IROp::fcvt_to_sint:
+                        case IROp::fcvt_to_uint:
+                        case IROp::fcvt_to_sint_sat:
+                        case IROp::fcvt_to_uint_sat: std::format_to( out, "{}{}.{} {}\n", res, in.op, ty( in.result ), a( 0 ) ); break;
+                        case IROp::fcmp: std::format_to( out, "{}fcmp {} {}, {}\n", res, float_cc( in ), a( 0 ), a( 1 ) ); break;
                         case IROp::trapz:
                         case IROp::trapnz: std::format_to( out, "{} {}, {}\n", in.op, a( 0 ), trap_code( in ) ); break;
                     }

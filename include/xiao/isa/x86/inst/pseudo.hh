@@ -228,6 +228,265 @@ namespace xiao::x86_64::inst {
         }
     };
 
+    namespace detail {
+        inline void sse(MachBuffer<LabelUse> &buf, const uint8_t prefix, const bool rex_w, const uint8_t op, const Reg reg,
+                        const Reg rm) {
+            const Opcode o{
+                .p66 = prefix == 0x66, .rep = static_cast<uint8_t>(prefix == 0xF2 || prefix == 0xF3 ? prefix : 0),
+                .rex_w = rex_w, .bytes = {0x0F, op}, .len = 2
+            };
+            emit_rm(buf, o, reg.as_preg(), GprMem{rm}, false);
+        }
+
+        inline void scalar(MachBuffer<LabelUse> &buf, const bool f64, const uint8_t op, const Reg reg, const Reg rm) {
+            sse(buf, f64 ? 0xF2 : 0xF3, false, op, reg, rm);
+        }
+
+        inline void ucomis(MachBuffer<LabelUse> &buf, const bool f64, const Reg a, const Reg b) {
+            sse(buf, f64 ? 0x66 : 0, false, 0x2E, a, b);
+        }
+
+        inline void cvtt(MachBuffer<LabelUse> &buf, const bool f64, const uint8_t bits, const Reg dst, const Reg src) {
+            sse(buf, f64 ? 0xF2 : 0xF3, bits == 64, 0x2C, dst, src);
+        }
+
+        inline void gpr_rm(MachBuffer<LabelUse> &buf, const bool w64, const uint8_t op, const Reg reg, const Reg rm) {
+            emit_rm(buf, Opcode{.rex_w = w64, .bytes = {op}, .len = 1}, reg.as_preg(), GprMem{rm}, false);
+        }
+
+        inline void gpr_imm8(MachBuffer<LabelUse> &buf, const bool w64, const uint8_t digit, const Reg rm, const int8_t imm) {
+            emit_rm_digit(buf, Opcode{.rex_w = w64, .bytes = {0x83}, .len = 1}, digit, GprMem{rm}, false);
+            buf.emit_u8(static_cast<uint8_t>(imm));
+        }
+    }
+
+    struct XmmCmove {
+        CC cc{};
+        Reg dst{};
+        Reg src{};
+
+        void visit(this auto &self, auto &v) {
+            v.use(self.src);
+            v.usedef(self.dst);
+        }
+
+        void emit(MachBuffer<LabelUse> &buf) const {
+            const auto skip = buf.new_label();
+            emit_jcc(buf, cc_nibble(cc) ^ 1, skip);
+            detail::sse(buf, 0, false, 0x28, dst, src);
+            buf.bind_label(skip);
+        }
+
+        [[nodiscard]] std::string to_string() const {
+            return std::format("xmm_cmov{} {}, {}", x86_64::to_string(cc), fmt_xmm(dst), fmt_xmm(src));
+        }
+    };
+
+    struct XmmMinMax {
+        bool is_min{};
+        bool f64{};
+        Reg lhs{};
+        Reg dst{};
+
+        void visit(this auto &self, auto &v) {
+            v.use(self.lhs);
+            v.usedef(self.dst);
+        }
+
+        void emit(MachBuffer<LabelUse> &buf) const {
+            const auto do_min_max = buf.new_label();
+            const auto nan = buf.new_label();
+            const auto done = buf.new_label();
+
+            detail::ucomis(buf, f64, dst, lhs);
+            emit_jcc(buf, cc_nibble(CC::NE), do_min_max);
+            emit_jcc(buf, cc_nibble(CC::P), nan);
+            detail::sse(buf, 0x66, false, is_min ? 0x56 : 0x54, dst, lhs);
+            emit_jmp(buf, done);
+
+            buf.bind_label(nan);
+            detail::scalar(buf, f64, 0x58, dst, lhs);
+            emit_jmp(buf, done);
+
+            buf.bind_label(do_min_max);
+            detail::scalar(buf, f64, is_min ? 0x5D : 0x5F, dst, lhs);
+            buf.bind_label(done);
+        }
+
+        [[nodiscard]] std::string to_string() const {
+            return std::format("xmm_{}_seq.{} {}, {}", is_min ? "min" : "max", f64 ? "f64" : "f32", fmt_xmm(dst), fmt_xmm(lhs));
+        }
+    };
+
+    struct CvtU64ToFloat {
+        bool f64{};
+        Reg src{};
+        Reg dst{};
+        Reg tmp{};
+
+        void visit(this auto &self, auto &v) {
+            v.use(self.src);
+            v.def(self.dst);
+            v.early_def(self.tmp);
+        }
+
+        void emit(MachBuffer<LabelUse> &buf) const {
+            const auto negative = buf.new_label();
+            const auto even = buf.new_label();
+            const auto done = buf.new_label();
+            const auto cvt = [ & ](const Reg from) {
+                detail::sse(buf, f64 ? 0xF2 : 0xF3, true, 0x2A, dst, from);
+            };
+
+            detail::gpr_imm8(buf, true, 7, src, 0);
+            emit_jcc(buf, cc_nibble(CC::L), negative);
+            cvt(src);
+            emit_jmp(buf, done);
+
+            buf.bind_label(negative);
+            detail::gpr_rm(buf, true, 0x89, src, tmp);
+            emit_rm_digit(buf, Opcode{.rex_w = true, .bytes = {0xD1}, .len = 1}, 5, GprMem{tmp}, false);
+            emit_jcc(buf, cc_nibble(CC::AE), even);
+            detail::gpr_imm8(buf, true, 1, tmp, 1);
+            buf.bind_label(even);
+            cvt(tmp);
+            detail::scalar(buf, f64, 0x58, dst, dst);
+            buf.bind_label(done);
+        }
+
+        [[nodiscard]] std::string to_string() const {
+            return std::format("cvt_u64_to_{} {}, {}", f64 ? "f64" : "f32", fmt_xmm(dst), fmt_gpr(src, 64));
+        }
+    };
+
+    namespace detail {
+        inline void load_float_bits(MachBuffer<LabelUse> &buf, const bool f64, const Reg gpr, const Reg xmm, const uint64_t bits) {
+            MovImm{.dst = gpr, .imm = static_cast<int64_t>(bits)}.emit(buf);
+            sse(buf, 0x66, f64, 0x6E, xmm, gpr);
+        }
+    }
+
+    struct CvtFloatToSint {
+        bool f64{};
+        bool sat{};
+        uint8_t bits{};
+        Reg src{};
+        Reg dst{};
+        Reg tmp_gpr{};
+        Reg tmp_xmm{};
+
+        void visit(this auto &self, auto &v) {
+            v.use(self.src);
+            v.def(self.dst);
+            v.early_def(self.tmp_gpr);
+            v.early_def(self.tmp_xmm);
+        }
+
+        [[nodiscard]] uint64_t threshold() const noexcept {
+            if (f64) return bits == 32 ? 0xC1E0000000200000ull : 0xC3E0000000000000ull;
+            return bits == 32 ? 0xCF000000ull : 0xDF000000ull;
+        }
+
+        void emit(MachBuffer<LabelUse> &buf) const {
+            const auto done = buf.new_label();
+            const auto w64 = bits == 64;
+
+            detail::cvtt(buf, f64, bits, dst, src);
+            detail::gpr_imm8(buf, w64, 7, dst, 1);
+            emit_jcc(buf, cc_nibble(CC::NO), done);
+
+            if (sat) {
+                const auto not_nan = buf.new_label();
+                detail::ucomis(buf, f64, src, src);
+                emit_jcc(buf, cc_nibble(CC::NP), not_nan);
+                detail::gpr_rm(buf, false, 0x31, dst, dst);
+                emit_jmp(buf, done);
+
+                buf.bind_label(not_nan);
+                detail::sse(buf, 0x66, false, 0x57, tmp_xmm, tmp_xmm);
+                detail::ucomis(buf, f64, src, tmp_xmm);
+                emit_jcc(buf, cc_nibble(CC::B), done);
+                MovImm{.dst = dst, .imm = w64 ? INT64_MAX : INT32_MAX}.emit(buf);
+            } else {
+                detail::ucomis(buf, f64, src, src);
+                TrapIf{.cc = CC::P, .code = ir::TrapCode::bad_conversion_to_integer}.emit(buf);
+                detail::load_float_bits(buf, f64, tmp_gpr, tmp_xmm, threshold());
+                detail::ucomis(buf, f64, src, tmp_xmm);
+                TrapIf{.cc = f64 && bits == 32 ? CC::BE : CC::B, .code = ir::TrapCode::integer_overflow}.emit(buf);
+                detail::sse(buf, 0x66, false, 0x57, tmp_xmm, tmp_xmm);
+                detail::ucomis(buf, f64, tmp_xmm, src);
+                TrapIf{.cc = CC::B, .code = ir::TrapCode::integer_overflow}.emit(buf);
+            }
+            buf.bind_label(done);
+        }
+
+        [[nodiscard]] std::string to_string() const {
+            return std::format("cvt_{}_to_sint{}{} {}, {}", f64 ? "f64" : "f32", bits, sat ? "_sat" : "", fmt_gpr(dst, bits), fmt_xmm(src));
+        }
+    };
+
+    struct CvtFloatToU64 {
+        bool f64{};
+        bool sat{};
+        Reg src{};
+        Reg dst{};
+        Reg tmp_gpr{};
+        Reg tmp_xmm{};
+
+        void visit(this auto &self, auto &v) {
+            v.use(self.src);
+            v.def(self.dst);
+            v.early_def(self.tmp_gpr);
+            v.early_def(self.tmp_xmm);
+        }
+
+        void emit(MachBuffer<LabelUse> &buf) const {
+            const auto large = buf.new_label();
+            const auto not_nan = buf.new_label();
+            const auto done = buf.new_label();
+            const auto zero_dst = [ & ] { detail::gpr_rm(buf, false, 0x31, dst, dst); };
+
+            detail::load_float_bits(buf, f64, tmp_gpr, tmp_xmm, f64 ? 0x43E0000000000000ull : 0x5F000000ull);
+            detail::ucomis(buf, f64, src, tmp_xmm);
+            emit_jcc(buf, cc_nibble(CC::AE), large);
+
+            emit_jcc(buf, cc_nibble(CC::NP), not_nan);
+            if (sat) {
+                zero_dst();
+                emit_jmp(buf, done);
+            } else
+                TrapIf{.cc = CC::P, .code = ir::TrapCode::bad_conversion_to_integer}.emit(buf);
+
+            buf.bind_label(not_nan);
+            detail::cvtt(buf, f64, 64, dst, src);
+            detail::gpr_imm8(buf, true, 7, dst, 0);
+            emit_jcc(buf, cc_nibble(CC::GE), done);
+            if (sat) zero_dst();
+            else TrapIf{.cc = CC::L, .code = ir::TrapCode::integer_overflow}.emit(buf);
+            emit_jmp(buf, done);
+
+            buf.bind_label(large);
+            detail::scalar(buf, f64, 0x5C, tmp_xmm, src);
+            detail::cvtt(buf, f64, 64, dst, tmp_xmm);
+            emit_rm_digit(buf, Opcode{.rex_w = true, .bytes = {0xF7}, .len = 1}, 3, GprMem{dst}, false);
+            if (sat) {
+                const auto in_range = buf.new_label();
+                emit_jcc(buf, cc_nibble(CC::NO), in_range);
+                MovImm{.dst = dst, .imm = -1}.emit(buf);
+                emit_jmp(buf, done);
+                buf.bind_label(in_range);
+            } else
+                TrapIf{.cc = CC::O, .code = ir::TrapCode::integer_overflow}.emit(buf);
+            MovImm{.dst = tmp_gpr, .imm = INT64_MIN}.emit(buf);
+            detail::gpr_rm(buf, true, 0x09, tmp_gpr, dst);
+            buf.bind_label(done);
+        }
+
+        [[nodiscard]] std::string to_string() const {
+            return std::format("cvt_{}_to_u64{} {}, {}", f64 ? "f64" : "f32", sat ? "_sat" : "", fmt_gpr(dst, 64), fmt_xmm(src));
+        }
+    };
+
     struct DummyUse {
         Reg reg{};
 

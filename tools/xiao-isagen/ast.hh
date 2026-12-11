@@ -19,6 +19,8 @@ namespace isagen
     {
         Gpr,
         GprMem,
+        Xmm,
+        XmmMem,
         Mem,
         Imm,
         Cond

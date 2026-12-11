@@ -1,0 +1,43 @@
+(inst movaps_rm (asm "movaps") (ops (w dst xmm) (r src xmm_m128)) (enc RM "0F 28 /r"))
+(inst movaps_mr (asm "movaps") (ops (w dst xmm_m128) (r src xmm)) (enc MR "0F 29 /r"))
+
+(inst movss_rm (asm "movss") (ops (w dst xmm) (r src m32)) (enc RM "F3 0F 10 /r"))
+(inst movss_mr (asm "movss") (ops (w dst m32) (r src xmm)) (enc MR "F3 0F 11 /r"))
+(inst movsd_rm (asm "movsd") (ops (w dst xmm) (r src m64)) (enc RM "F2 0F 10 /r"))
+(inst movsd_mr (asm "movsd") (ops (w dst m64) (r src xmm)) (enc MR "F2 0F 11 /r"))
+
+(inst movd_a (asm "movd") (ops (w dst xmm) (r src rm32)) (enc RM "66 0F 6E /r"))
+(inst movq_a (asm "movq") (ops (w dst xmm) (r src rm64)) (enc RM "66 REX.W + 0F 6E /r"))
+(inst movd_b (asm "movd") (ops (w dst rm32) (r src xmm)) (enc MR "66 0F 7E /r"))
+(inst movq_b (asm "movq") (ops (w dst rm64) (r src xmm)) (enc MR "66 REX.W + 0F 7E /r"))
+
+(for (s  pre   xm)
+     ((ss "F3 " xmm_m32)
+      (sd "F2 " xmm_m64))
+  (inst add${s}       (asm "add${s}")     (ops (rw dst xmm) (r src $xm)) (enc RM "${pre}0F 58 /r"))
+  (inst sub${s}       (asm "sub${s}")     (ops (rw dst xmm) (r src $xm)) (enc RM "${pre}0F 5C /r"))
+  (inst mul${s}       (asm "mul${s}")     (ops (rw dst xmm) (r src $xm)) (enc RM "${pre}0F 59 /r"))
+  (inst div${s}       (asm "div${s}")     (ops (rw dst xmm) (r src $xm)) (enc RM "${pre}0F 5E /r"))
+  (inst min${s}       (asm "min${s}")     (ops (rw dst xmm) (r src $xm)) (enc RM "${pre}0F 5D /r"))
+  (inst max${s}       (asm "max${s}")     (ops (rw dst xmm) (r src $xm)) (enc RM "${pre}0F 5F /r"))
+  (inst sqrt${s}      (asm "sqrt${s}")    (ops (w dst xmm) (r src $xm))  (enc RM "${pre}0F 51 /r"))
+  (inst cvtsi2${s}l   (asm "cvtsi2${s}")  (ops (w dst xmm) (r src rm32)) (enc RM "${pre}0F 2A /r"))
+  (inst cvtsi2${s}q   (asm "cvtsi2${s}")  (ops (w dst xmm) (r src rm64)) (enc RM "${pre}REX.W + 0F 2A /r"))
+  (inst cvtt${s}2sil  (asm "cvtt${s}2si") (ops (w dst r32) (r src $xm))  (enc RM "${pre}0F 2C /r"))
+  (inst cvtt${s}2siq  (asm "cvtt${s}2si") (ops (w dst r64) (r src $xm))  (enc RM "${pre}REX.W + 0F 2C /r")))
+
+(inst cvtss2sd (asm "cvtss2sd") (ops (w dst xmm) (r src xmm_m32)) (enc RM "F3 0F 5A /r"))
+(inst cvtsd2ss (asm "cvtsd2ss") (ops (w dst xmm) (r src xmm_m64)) (enc RM "F2 0F 5A /r"))
+
+(inst ucomiss (asm "ucomiss") (ops (r a xmm) (r b xmm_m32)) (enc RM "0F 2E /r"))
+(inst ucomisd (asm "ucomisd") (ops (r a xmm) (r b xmm_m64)) (enc RM "66 0F 2E /r"))
+
+(inst andpd (asm "andpd") (ops (rw dst xmm) (r src xmm_m128)) (enc RM "66 0F 54 /r"))
+(inst orpd  (asm "orpd")  (ops (rw dst xmm) (r src xmm_m128)) (enc RM "66 0F 56 /r"))
+(inst xorpd (asm "xorpd") (ops (rw dst xmm) (r src xmm_m128)) (enc RM "66 0F 57 /r"))
+(inst andps (asm "andps") (ops (rw dst xmm) (r src xmm_m128)) (enc RM "0F 54 /r"))
+(inst orps  (asm "orps")  (ops (rw dst xmm) (r src xmm_m128)) (enc RM "0F 56 /r"))
+(inst xorps (asm "xorps") (ops (rw dst xmm) (r src xmm_m128)) (enc RM "0F 57 /r"))
+
+(inst movdqu_rm (asm "movdqu") (ops (w dst xmm) (r src xmm_m128)) (enc RM "F3 0F 6F /r"))
+(inst movdqu_mr (asm "movdqu") (ops (w dst xmm_m128) (r src xmm)) (enc MR "F3 0F 7F /r"))

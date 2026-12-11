@@ -22,10 +22,12 @@ namespace xiao::x86_64
     struct FrameLayout
     {
         std::vector< PReg >    saved { };
+        std::vector< PReg >    saved_xmm { };
+        uint32_t               xmm_save_base { };
         uint32_t               stack_adjust { };
         bool                   has_calls { };
         uint32_t               spill_base { };
-        std::array< PReg, 2 >  scratch { };
+        std::array< std::array< PReg, 2 >, 2 > scratch { };
         std::vector< int32_t > slot_offsets { };
         int32_t                incoming_base { };
         uint32_t               probe_guard_size { };
@@ -57,11 +59,29 @@ namespace xiao::x86_64
                                         } );
         };
 
-        for ( const auto pr : env.non_preferred[ 0 ] )
-            if ( used( pr ) ) frame.saved.push_back( pr );
+        const auto clobbered_by_call = [ & ]( const PReg pr )
+        {
+            return std::ranges::any_of( vcode.insts,
+                                        [ & ]( const X86Inst& i )
+                                        {
+                                            return std::ranges::contains( i.clobbers( ), pr );
+                                        } );
+        };
 
-        for ( [[maybe_unused]] const auto pr : env.non_preferred[ 1 ] )
-            assert( !used( pr ) && "[xiao::x86_64::compute_frame] saving callee-saved float regs not supported YET" );
+        std::array< bool, 2 > scratch_used { };
+        for ( std::size_t o { 0 }; o < allocs.ops.size( ) && o < vcode.operands.size( ); ++o )
+            if ( allocs.ops[ o ].is_spill( ) ) scratch_used[ static_cast< std::size_t >( vcode.operands[ o ].vreg( ).rc( ) ) ] = true;
+        for ( const auto& e : allocs.edits )
+            if ( e.vreg < vcode.vclasses.size( ) ) scratch_used[ static_cast< std::size_t >( vcode.vclasses[ e.vreg ] ) ] = true;
+
+        const auto must_save = [ & ]( const PReg pr, const std::size_t c )
+        { return used( pr ) || clobbered_by_call( pr ) || ( scratch_used[ c ] && std::ranges::contains( env.scratch[ c ], pr ) ); };
+
+        for ( const auto pr : env.non_preferred[ 0 ] )
+            if ( must_save( pr, 0 ) ) frame.saved.push_back( pr );
+
+        for ( const auto pr : env.non_preferred[ 1 ] )
+            if ( must_save( pr, 1 ) ) frame.saved_xmm.push_back( pr );
 
         frame.has_calls = std::ranges::any_of( vcode.insts,
                                                []( const X86Inst& i )
@@ -88,6 +108,13 @@ namespace xiao::x86_64
             cursor += size;
         }
 
+        if ( !frame.saved_xmm.empty( ) )
+        {
+            cursor              = ( cursor + 15 ) & ~15u;
+            frame.xmm_save_base = cursor;
+            cursor += 16 * static_cast< uint32_t >( frame.saved_xmm.size( ) );
+        }
+
         const uint32_t base = ( cursor + 7 ) & ~7u;
         assert( base <= INT32_MAX - 4096 && "[xiao::x86_64::compute_frame] frame does not fit a 32 bit displacement" );
 
@@ -102,8 +129,11 @@ namespace xiao::x86_64
         if ( flags.enable_probe_stack ) frame.probe_guard_size = 1u << flags.probe_stack_size_log2;
         frame.incoming_base = static_cast< int32_t >( frame.stack_adjust + 8 * frame.saved.size( ) + 8 );
 
-        assert( env.scratch[ 0 ].size( ) >= 2 && "[xiao::x86_64::compute_frame] need two int scratch registers for spilling" );
-        frame.scratch = { env.scratch[ 0 ][ 0 ], env.scratch[ 0 ][ 1 ] };
+        for ( std::size_t c = 0; c < 2; ++c )
+        {
+            assert( env.scratch[ c ].size( ) >= 2 && "[xiao::x86_64::compute_frame] need two scratch registers per class" );
+            frame.scratch[ c ] = { env.scratch[ c ][ 0 ], env.scratch[ c ][ 1 ] };
+        }
 
         return frame;
     }
@@ -180,6 +210,9 @@ namespace xiao::x86_64
             emit_probe_stack_loop( buf, guard, size );
     }
 
+    [[nodiscard]] inline AddressMode xmm_save_slot( const FrameLayout& frame, const std::size_t i ) noexcept
+    { return AddressMode { .base = Reg::from_preg( RSP ), .disp = static_cast< int32_t >( frame.xmm_save_base + 16 * i ) }; }
+
     inline void emit_prologue( MachBuffer< LabelUse >& buf, const FrameLayout& frame )
     {
         emit_probe_stack( buf, frame );
@@ -187,10 +220,16 @@ namespace xiao::x86_64
         for ( const auto pr : frame.saved ) inst::pushq_r { Reg::from_preg( pr ) }.emit( buf );
 
         if ( frame.stack_adjust ) emit_rsp_adjust( buf, 5, frame.stack_adjust );
+
+        for ( std::size_t i { 0 }; i < frame.saved_xmm.size( ); ++i )
+            inst::movdqu_mr { XmmMem { xmm_save_slot( frame, i ) }, Reg::from_preg( frame.saved_xmm[ i ] ) }.emit( buf );
     }
 
     inline void emit_epilogue( MachBuffer< LabelUse >& buf, const FrameLayout& frame )
     {
+        for ( std::size_t i { 0 }; i < frame.saved_xmm.size( ); ++i )
+            inst::movdqu_rm { Reg::from_preg( frame.saved_xmm[ i ] ), XmmMem { xmm_save_slot( frame, i ) } }.emit( buf );
+
         if ( frame.stack_adjust ) emit_rsp_adjust( buf, 0, frame.stack_adjust );
 
         for ( const auto pr : std::views::reverse( frame.saved ) ) inst::popq_r { Reg::from_preg( pr ) }.emit( buf );

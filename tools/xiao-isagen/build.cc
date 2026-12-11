@@ -71,6 +71,8 @@ namespace isagen {
         };
 
         constexpr std::array type_prefixes{
+            TypePrefix{"xmm_m", Kind::XmmMem},
+            TypePrefix{"xmm", Kind::Xmm},
             TypePrefix{"rm", Kind::GprMem},
             TypePrefix{"imm", Kind::Imm},
             TypePrefix{"m", Kind::Mem},
@@ -137,10 +139,17 @@ namespace isagen {
                 return;
             }
 
+            if (prefix->kind == Kind::Xmm && digits.empty()) {
+                op.kind = Kind::Xmm;
+                op.bits = 128;
+                return;
+            }
+
             const auto *const last = digits.data() + digits.size();
             unsigned bits{};
             if (const auto [ptr, ec] = std::from_chars(digits.data(), last, bits);
-                ec != std::errc{} || ptr != last || !std::ranges::contains(widths, bits)
+                ec != std::errc{} || ptr != last
+                || !(std::ranges::contains(widths, bits) || (prefix->kind == Kind::XmmMem && bits == 128u))
             )
             fail(e.loc, std::format("bad width in operand type '{}', expected 8, 16, 32 or 64", name));
 
@@ -155,7 +164,8 @@ namespace isagen {
             if (parts.size() == 2) {
                 op.name = expect_symbol(parts[0], "an operand name");
                 parse_type(parts[1], op);
-                if (op.kind == Kind::Gpr || op.kind == Kind::GprMem || op.kind == Kind::Mem)
+                if (op.kind == Kind::Gpr || op.kind == Kind::GprMem || op.kind == Kind::Xmm || op.kind == Kind::XmmMem
+                    || op.kind == Kind::Mem)
                     fail(e.loc, std::format("register or memory operand '{}' needs a role: r, w or rw", op.name));
                 return op;
             }
@@ -327,12 +337,14 @@ namespace isagen {
                         ? "the opcode has an immediate but the Op/En has no immediate operand"
                         : "the Op/En has an immediate operand but the opcode has no ib, iw, id or io");
 
-            if (has(enc.reg) && operand(enc.reg).kind != Kind::Gpr) bad("the reg operand must be an r type");
+            if (has(enc.reg) && operand(enc.reg).kind != Kind::Gpr && operand(enc.reg).kind != Kind::Xmm)
+                bad("the reg operand must be an r or xmm type");
             if (has(enc.opreg) && operand(enc.opreg).kind != Kind::Gpr) bad(
                 "the opcode register operand must be an r type");
             if (has(enc.rm) && operand(enc.rm).kind != Kind::Gpr && operand(enc.rm).kind != Kind::GprMem
+                && operand(enc.rm).kind != Kind::Xmm && operand(enc.rm).kind != Kind::XmmMem
                 && operand(enc.rm).kind != Kind::Mem)
-                bad("the r/m operand must be an r or rm type");
+                bad("the r/m operand must be an r, rm, xmm, xmm_m or m type");
             if (has(enc.imm) && operand(enc.imm).kind != Kind::Imm) bad("the immediate operand must be an imm type");
 
             if (has(enc.imm) && operand(enc.imm).bits / 8 != enc.imm_bytes)

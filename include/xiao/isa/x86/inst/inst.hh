@@ -25,6 +25,8 @@ namespace xiao::x86_64
 
         void def( auto&, const PReg = PReg::invalid( ) ) noexcept { }
 
+        void early_def( auto&, const PReg = PReg::invalid( ) ) noexcept { }
+
         void usedef( auto&, const PReg = PReg::invalid( ) ) noexcept { }
 
         void mem( AddressMode& m ) const noexcept
@@ -86,6 +88,8 @@ namespace xiao::x86_64
         {
             if ( const auto* mov = inner.get_if< inst::movq_mr >( ) )
                 if ( const auto* dst = std::get_if< Reg >( &mov->dst.value ) ) return std::pair { *dst, mov->src };
+            if ( const auto* mov = inner.get_if< inst::movaps_rm >( ) )
+                if ( const auto* src = std::get_if< Reg >( &mov->src.value ) ) return std::pair { mov->dst, *src };
             return std::nullopt;
         }
 

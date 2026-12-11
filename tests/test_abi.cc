@@ -112,10 +112,12 @@ TEST_CASE( "abi sysv interleaved overflow keeps stack order", "[abi][sysv]" )
     CHECK( s.stack_arg_bytes == 24 );
 }
 
-TEST_CASE( "abi sysv f32 is treated as an integer class argument", "[abi][sysv]" )
+TEST_CASE( "abi f32 is a float class argument and return", "[abi][sysv][win64]" )
 {
-    const auto s = sig( CallConv::SystemV, { Type::f32 } );
-    CHECK( s.params[ 0 ].reg( ) == RDI );
+    CHECK( sig( CallConv::SystemV, { Type::f32 } ).params[ 0 ].reg( ) == XMM0 );
+    CHECK( sig( CallConv::WindowsFastcall, { Type::i64, Type::f32 } ).params[ 1 ].reg( ) == XMM1 );
+    CHECK( sig( CallConv::SystemV, { }, { Type::f32 } ).rets[ 0 ].reg( ) == XMM0 );
+    CHECK( sig( CallConv::WindowsFastcall, { }, { Type::f32 } ).rets[ 0 ].reg( ) == XMM0 );
 }
 
 TEST_CASE( "abi sysv return registers", "[abi][sysv]" )
@@ -206,7 +208,7 @@ TEST_CASE( "machenv sysv contents", "[abi][machenv]" )
     CHECK( env.preferred[ 1 ].size( ) == 16 );
     CHECK( env.non_preferred[ 1 ].empty( ) );
     CHECK( span_vec( env.scratch[ 0 ] ) == std::vector< PReg > { R10, R11 } );
-    CHECK( span_vec( env.scratch[ 1 ] ) == std::vector< PReg > { XMM14 } );
+    CHECK( span_vec( env.scratch[ 1 ] ) == std::vector< PReg > { XMM14, XMM15 } );
 }
 
 TEST_CASE( "machenv win64 contents", "[abi][machenv]" )
@@ -215,9 +217,10 @@ TEST_CASE( "machenv win64 contents", "[abi][machenv]" )
     CHECK( span_vec( env.preferred[ 0 ] ) == std::vector< PReg > { RAX, RCX, RDX, R8, R9, R10, R11 } );
     CHECK( span_vec( env.non_preferred[ 0 ] ) == std::vector< PReg > { RBX, RSI, RDI, R12, R13, R14, R15 } );
     CHECK( span_vec( env.preferred[ 1 ] ) == std::vector< PReg > { XMM0, XMM1, XMM2, XMM3, XMM4, XMM5 } );
-    CHECK( env.non_preferred[ 1 ].empty( ) );
+    CHECK( span_vec( env.non_preferred[ 1 ] )
+           == std::vector< PReg > { XMM6, XMM7, XMM8, XMM9, XMM10, XMM11, XMM12, XMM13, XMM14, XMM15 } );
     CHECK( span_vec( env.scratch[ 0 ] ) == std::vector< PReg > { R10, R11 } );
-    CHECK( span_vec( env.scratch[ 1 ] ) == std::vector< PReg > { XMM4 } );
+    CHECK( span_vec( env.scratch[ 1 ] ) == std::vector< PReg > { XMM14, XMM15 } );
 }
 
 TEST_CASE( "machenv never hands out rsp or rbp", "[abi][machenv]" )
@@ -259,16 +262,17 @@ TEST_CASE( "allocation order for win64 excludes scratch registers", "[abi][mache
 {
     const auto order = regalloc::allocation_order( win64_env( ) );
     CHECK( order[ 0 ] == std::vector< PReg > { RAX, RCX, RDX, R8, R9, RBX, RSI, RDI, R12, R13, R14, R15 } );
-    CHECK( order[ 1 ] == std::vector< PReg > { XMM0, XMM1, XMM2, XMM3, XMM5 } );
+    CHECK( order[ 1 ]
+           == std::vector< PReg > { XMM0, XMM1, XMM2, XMM3, XMM4, XMM5, XMM6, XMM7, XMM8, XMM9, XMM10, XMM11, XMM12, XMM13 } );
 }
 
 TEST_CASE( "allocation order for sysv excludes scratch registers", "[abi][machenv][regalloc]" )
 {
     const auto order = regalloc::allocation_order( sysv_env( ) );
     CHECK( order[ 0 ] == std::vector< PReg > { RAX, RCX, RDX, RSI, RDI, R8, R9, RBX, R12, R13, R14, R15 } );
-    REQUIRE( order[ 1 ].size( ) == 15 );
+    REQUIRE( order[ 1 ].size( ) == 14 );
     CHECK( std::ranges::find( order[ 1 ], XMM14 ) == order[ 1 ].end( ) );
-    CHECK( order[ 1 ].back( ) == XMM15 );
+    CHECK( order[ 1 ].back( ) == XMM13 );
 }
 
 TEST_CASE( "allocation order deduplicates and keeps first occurrence", "[abi][machenv][regalloc]" )
@@ -366,7 +370,7 @@ TEST_CASE( "x86 isa probes large frames unless probing is off", "[abi][isa]" )
     CHECK_FALSE( has_probe( *plain ) );
 }
 
-TEST_CASE( "x86 isa refuses functions that use floats", "[abi][isa]" )
+TEST_CASE( "x86 isa compiles functions with float signatures", "[abi][isa]" )
 {
     ir::IRModule irm;
     const auto   ref = irm.declare( "f", Type::f64, { Type::f64, Type::f64 } );
@@ -378,8 +382,7 @@ TEST_CASE( "x86 isa refuses functions that use floats", "[abi][isa]" )
     }
     const X86Isa isa;
     const auto   code = isa.compile_function( *irm.get( ref ) );
-    REQUIRE_FALSE( code.has_value( ) );
-    CHECK( code.error( ).kind == codegen::CodegenError::Kind::Unsupported );
+    CHECK( code.has_value( ) );
 }
 
 namespace

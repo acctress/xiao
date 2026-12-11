@@ -169,6 +169,75 @@ namespace xiao::ir
             if ( m_block_inst_starts[ block.id ] == ~0u ) m_block_inst_starts[ block.id ] = static_cast< uint32_t >( m_insts.size( ) );
         }
 
+        [[nodiscard]] ValueRef fadd( const ValueRef a, const ValueRef b )
+        { return emit_binop( IROp::fadd, a, b ); }
+
+        [[nodiscard]] ValueRef fsub( const ValueRef a, const ValueRef b )
+        { return emit_binop( IROp::fsub, a, b ); }
+
+        [[nodiscard]] ValueRef fmul( const ValueRef a, const ValueRef b )
+        { return emit_binop( IROp::fmul, a, b ); }
+
+        [[nodiscard]] ValueRef fdiv( const ValueRef a, const ValueRef b )
+        { return emit_binop( IROp::fdiv, a, b ); }
+
+        [[nodiscard]] ValueRef fmin( const ValueRef a, const ValueRef b )
+        { return emit_binop( IROp::fmin, a, b ); }
+
+        [[nodiscard]] ValueRef fmax( const ValueRef a, const ValueRef b )
+        { return emit_binop( IROp::fmax, a, b ); }
+
+        [[nodiscard]] ValueRef fneg( const ValueRef a )
+        { return emit_unary( IROp::fneg, m_values[ a.id ].type, a ); }
+
+        [[nodiscard]] ValueRef fabs( const ValueRef a )
+        { return emit_unary( IROp::fabs, m_values[ a.id ].type, a ); }
+
+        [[nodiscard]] ValueRef sqrt( const ValueRef a )
+        { return emit_unary( IROp::sqrt, m_values[ a.id ].type, a ); }
+
+        [[nodiscard]] ValueRef fcvt_from_sint( const Type ty, const ValueRef a )
+        { return emit_unary( IROp::fcvt_from_sint, ty, a ); }
+
+        [[nodiscard]] ValueRef fcvt_from_uint( const Type ty, const ValueRef a )
+        { return emit_unary( IROp::fcvt_from_uint, ty, a ); }
+
+        [[nodiscard]] ValueRef fcvt_to_sint( const Type ty, const ValueRef a )
+        { return emit_unary( IROp::fcvt_to_sint, ty, a ); }
+
+        [[nodiscard]] ValueRef fcvt_to_uint( const Type ty, const ValueRef a )
+        { return emit_unary( IROp::fcvt_to_uint, ty, a ); }
+
+        [[nodiscard]] ValueRef fcvt_to_sint_sat( const Type ty, const ValueRef a )
+        { return emit_unary( IROp::fcvt_to_sint_sat, ty, a ); }
+
+        [[nodiscard]] ValueRef fcvt_to_uint_sat( const Type ty, const ValueRef a )
+        { return emit_unary( IROp::fcvt_to_uint_sat, ty, a ); }
+
+        [[nodiscard]] Type value_type( const ValueRef v ) const
+        { return m_values[ v.id ].type; }
+
+        [[nodiscard]] ValueRef fpromote( const ValueRef a )
+        { return emit_unary( IROp::fpromote, Type::f64, a ); }
+
+        [[nodiscard]] ValueRef fdemote( const ValueRef a )
+        { return emit_unary( IROp::fdemote, Type::f32, a ); }
+
+        [[nodiscard]] ValueRef fcmp( const FloatCC cc, const ValueRef a, const ValueRef b )
+        {
+            const ValueRef ops[] = { a, b };
+            return emit( IROp::fcmp, Type::i8, ops, static_cast< uint64_t >( cc ) );
+        }
+
+        [[nodiscard]] ValueRef f32const( const float v )
+        { return emit( IROp::f32const, Type::f32, { }, std::bit_cast< uint32_t >( v ) ); }
+
+        [[nodiscard]] ValueRef f64const( const double v )
+        { return emit( IROp::f64const, Type::f64, { }, std::bit_cast< uint64_t >( v ) ); }
+
+        [[nodiscard]] ValueRef bitcast( const Type ty, const ValueRef a )
+        { return emit_unary( IROp::bitcast, ty, a ); }
+
         [[nodiscard]] ValueRef iconst( const Type ty, const uint64_t imm )
         { return emit( IROp::iconst, ty, { }, imm ); }
 

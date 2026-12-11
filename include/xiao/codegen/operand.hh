@@ -117,6 +117,11 @@ namespace xiao::codegen
             if ( r.valid( ) ) fn( r, OperandKind::Def, OperandPos::After, fixed );
         }
 
+        void early_def( auto& r, const PReg fixed = PReg::invalid( ) )
+        {
+            if ( r.valid( ) ) fn( r, OperandKind::Def, OperandPos::Before, fixed );
+        }
+
         void usedef( auto& r, const PReg fixed = PReg::invalid( ) )
         {
             if ( r.valid( ) ) fn( r, OperandKind::UseDef, OperandPos::After, fixed );

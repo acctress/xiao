@@ -29,6 +29,18 @@ counts as a breaking change.
   arguments can be added after a block is built
 - `CMakePresets.json` with `clang-debug`, `clang-release`, `gcc-debug`, `gcc-release` and
   `consumer` presets
+- `f32` and `f64` values, held in XMM registers: `f32const`, `f64const`, `bitcast`, and `load` /
+  `store` of float types
+- Float arithmetic: `fadd`, `fsub`, `fmul`, `fdiv`, `fneg`, `fabs`, `sqrt`, and `fmin` / `fmax`
+  with NaN propagation and `-0 < +0`, as in Cranelift
+- `fcmp` with a `FloatCC` (`ord`, `uno`, `eq`, `ne`, `one`, `ueq`, `lt`, `le`, `gt`, `ge`, `ult`,
+  `ule`, `ugt`, `uge`), and `select` of float values
+- Conversions: `fcvt_from_sint`, `fcvt_from_uint`, `fcvt_to_sint`, `fcvt_to_uint`, their `_sat`
+  forms, `fpromote` and `fdemote`. Trapping conversions raise `bad_conversion_to_integer` for NaN
+  and `integer_overflow` out of range
+- Float parameters, arguments and return values in Windows x64 and System V, including floats
+  passed on the stack
+- `IRBuilder::value_type`
 
 ### Changed
 
@@ -38,9 +50,17 @@ counts as a breaking change.
 - `idiv` by a divisor that is not a constant checks for zero first, so the two faults have
   different trap codes.
 
+- Windows x64 functions save and restore `xmm6`-`xmm15` when they use them.
+- A `windows_fastcall` function may call a `system_v` one: registers the callee clobbers that the
+  caller must preserve (`rsi`, `rdi`, `xmm6`-`xmm15`) are saved in the caller's frame. The verifier
+  used to reject such calls.
+- Each register class has two scratch registers, so spills and move cycles of floats no longer
+  borrow integer registers.
+
 ### Removed
 
 - The `XIAO_EXAMPLE` CMake option and the example executable.
+- The `Unsupported` error for functions that use floating point types.
 
 ## [0.1.0] - 2026-11-22
 
