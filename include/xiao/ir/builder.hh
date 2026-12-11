@@ -4,13 +4,15 @@
 
 #pragma once
 
-#include <xiao/ir/function.hh>
+#include <xiao/support/list_pool.hh>
 #include <xiao/support/arena.hh>
+#include <xiao/ir/function.hh>
 #include <algorithm>
-#include <bit>
+#include <cassert>
 #include <vector>
-
-#include <print>
+#include <array>
+#include <span>
+#include <bit>
 
 namespace xiao::ir
 {
@@ -33,53 +35,21 @@ namespace xiao::ir
             const auto block_id = static_cast< uint32_t >( m_blocks.size( ) );
 
             IRBlock b { };
-            b.params_count  = static_cast< uint16_t >( param_types.size( ) );
-            b.params_offset = static_cast< uint32_t >( m_block_params.size( ) );
-            b.succs_offset  = static_cast< uint32_t >( m_succs.size( ) );
-            b.succs_count   = 0;
-            b.insts_offset  = 0;
-            b.insts_count   = 0;
+            b.succs_offset = static_cast< uint32_t >( m_succs.size( ) );
 
-            m_block_param_offsets.push_back( static_cast< uint32_t >( m_block_params.size( ) ) );
-            for ( const auto ty : param_types )
-            {
-                const auto vref = push_value( ty, InstRef { ~0u } );
-                m_block_params.push_back( vref );
-            }
+            auto& params = m_params.emplace_back( );
+            for ( const auto ty : param_types ) m_value_lists.push( params, push_value( ty, InstRef { ~0u } ) );
 
             m_blocks.push_back( b );
+            m_edge_args.emplace_back( );
             m_block_inst_starts.push_back( ~0u );
             m_block_inst_ends.push_back( ~0u );
 
             return BlockRef { block_id };
         }
 
-        [[nodiscard]] BlockRef add_block( std::initializer_list< const Type > param_types = { } )
-        {
-            const auto block_id = static_cast< uint32_t >( m_blocks.size( ) );
-
-            IRBlock b { };
-            b.params_count  = static_cast< uint16_t >( param_types.size( ) );
-            b.params_offset = static_cast< uint32_t >( m_block_params.size( ) );
-            b.succs_offset  = static_cast< uint32_t >( m_succs.size( ) );
-            b.succs_count   = 0;
-            b.insts_offset  = 0;
-            b.insts_count   = 0;
-
-            m_block_param_offsets.push_back( static_cast< uint32_t >( m_block_params.size( ) ) );
-            for ( const auto ty : param_types )
-            {
-                const auto vref = push_value( ty, InstRef { ~0u } );
-                m_block_params.push_back( vref );
-            }
-
-            m_blocks.push_back( b );
-
-            m_block_inst_starts.push_back( ~0u );
-            m_block_inst_ends.push_back( ~0u );
-
-            return BlockRef { block_id };
-        }
+        [[nodiscard]] BlockRef add_block( std::initializer_list< const Type > param_types )
+        { return add_block( std::span { param_types.begin( ), param_types.size( ) } ); }
 
         [[nodiscard]] FuncRef import_function( const ExternalName name, const std::span< const Type > params, const Type ret,
                                                const codegen::CallConv cc, const bool colocated )
@@ -133,15 +103,58 @@ namespace xiao::ir
         [[nodiscard]] StackSlotRef create_stack_slot( const uint32_t size, const uint32_t align )
         {
             assert( std::has_single_bit( align ) && "[xiao::IRBuilder::create_stack_slot] alignment must be n^2" );
-            m_stack_slots.push_back( StackSlotData { .size = size, .align_shift = static_cast< uint8_t >( std::countr_zero( std::bit_ceil( align ) ) ) } );
+            m_stack_slots.push_back(
+                StackSlotData { .size = size, .align_shift = static_cast< uint8_t >( std::countr_zero( std::bit_ceil( align ) ) ) } );
             return StackSlotRef { static_cast< uint32_t >( m_stack_slots.size( ) - 1 ) };
         }
 
         [[nodiscard]] ValueRef symbol_value( const Type ty, const GlobalValueRef gv )
         { return emit( IROp::symbol_value, ty, { }, gv.id ); }
 
+        [[nodiscard]] std::span< const ValueRef > block_params( const BlockRef block ) const
+        { return m_value_lists.slice( m_params[ block.id ] ); }
+
         [[nodiscard]] ValueRef block_param( const BlockRef block, const uint16_t n ) const
-        { return m_block_params[ m_block_param_offsets[ block.id ] + n ]; }
+        { return block_params( block )[ n ]; }
+
+        ValueRef append_block_param( const BlockRef block, const Type ty )
+        {
+            const auto v = push_value( ty, InstRef { ~0u } );
+            m_value_lists.push( m_params[ block.id ], v );
+            return v;
+        }
+
+        void remove_block_param( const BlockRef block, const ValueRef param )
+        {
+            const auto params = block_params( block );
+            const auto it     = std::ranges::find( params, param );
+            assert( it != params.end( ) && "[IRBuilder::remove_block_param] not a parameter of this block" );
+            m_value_lists.remove( m_params[ block.id ], static_cast< uint32_t >( it - params.begin( ) ) );
+        }
+
+        void append_branch_arg( const BlockRef pred, const BlockRef target, const ValueRef value )
+        {
+            const auto& blk = m_blocks[ pred.id ];
+            for ( uint32_t k = 0; k < blk.succs_count; ++k )
+                if ( m_succs[ blk.succs_offset + k ] == target ) m_value_lists.push( m_edge_args[ pred.id ][ k ], value );
+        }
+
+        void change_to_alias( const ValueRef from, const ValueRef to )
+        {
+            const auto original = resolve_aliases( to );
+            assert( original != from && "[IRBuilder::change_to_alias] alias would create a loop" );
+            if ( m_alias.size( ) < m_values.size( ) ) m_alias.resize( m_values.size( ), ValueRef { ~0u } );
+            m_alias[ from.id ] = original;
+        }
+
+        [[nodiscard]] ValueRef resolve_aliases( ValueRef v ) const
+        {
+            while ( v.id < m_alias.size( ) && m_alias[ v.id ].id != ~0u ) v = m_alias[ v.id ];
+            return v;
+        }
+
+        [[nodiscard]] BlockRef current_block( ) const noexcept
+        { return m_cur; }
 
         //! @brief Get the n-th parameter of the entry block.
         [[nodiscard]] ValueRef param( const uint16_t n ) const
@@ -303,20 +316,45 @@ namespace xiao::ir
         void finalise( )
         {
             auto& arena = *m_fn.arena;
-            for ( std::size_t i = 0; i < m_blocks.size( ); ++i )
+
+            std::vector< ValueRef > ops;
+            std::vector< ValueRef > params;
+            ops.reserve( m_operands.size( ) );
+
+            for ( std::size_t b = 0; b < m_blocks.size( ); ++b )
             {
-                const auto start           = m_block_inst_starts[ i ] == ~0u ? 0u : m_block_inst_starts[ i ];
-                const auto end             = m_block_inst_ends[ i ] == ~0u ? start : m_block_inst_ends[ i ];
-                m_blocks[ i ].insts_offset = start;
-                m_blocks[ i ].insts_count  = end - start;
+                auto&      blk   = m_blocks[ b ];
+                const auto start = m_block_inst_starts[ b ] == ~0u ? 0u : m_block_inst_starts[ b ];
+                const auto end   = m_block_inst_ends[ b ] == ~0u ? start : m_block_inst_ends[ b ];
+                blk.insts_offset = start;
+                blk.insts_count  = end - start;
+
+                const auto block_ps = m_value_lists.slice( m_params[ b ] );
+                blk.params_offset   = static_cast< uint32_t >( params.size( ) );
+                blk.params_count    = static_cast< uint16_t >( block_ps.size( ) );
+                params.insert( params.end( ), block_ps.begin( ), block_ps.end( ) );
+
+                for ( auto i = start; i < end; ++i )
+                {
+                    auto&      inst  = m_insts[ i ];
+                    const auto first = static_cast< uint32_t >( ops.size( ) );
+                    for ( uint16_t k = 0; k < inst.ops_count; ++k ) ops.push_back( resolve_aliases( m_operands[ inst.ops_offset + k ] ) );
+                    if ( inst.op == IROp::br || inst.op == IROp::brif )
+                        for ( const auto edge : m_edge_args[ b ] )
+                            for ( const auto a : m_value_lists.slice( edge ) ) ops.push_back( resolve_aliases( a ) );
+                    inst.ops_offset = first;
+                    inst.ops_count  = static_cast< uint16_t >( ops.size( ) - first );
+                }
             }
+
+            m_operands = std::move( ops );
 
             m_fn.blocks          = copy_to_arena< IRBlock >( arena, m_blocks );
             m_fn.insts           = copy_to_arena< IRInst >( arena, m_insts );
             m_fn.operands        = copy_to_arena< ValueRef >( arena, m_operands );
             m_fn.succs           = copy_to_arena< BlockRef >( arena, m_succs );
             m_fn.values          = copy_to_arena< Value >( arena, m_values );
-            m_fn.block_params    = copy_to_arena< ValueRef >( arena, m_block_params );
+            m_fn.block_params    = copy_to_arena< ValueRef >( arena, params );
             m_fn.ext_funcs       = copy_to_arena< ExtFunc >( arena, m_ext_funcs );
             m_fn.ext_param_types = copy_to_arena< Type >( arena, m_ext_param_types );
             m_fn.global_values   = copy_to_arena< GlobalValueData >( arena, m_global_values );
@@ -328,20 +366,22 @@ namespace xiao::ir
         IRFunction& m_fn;
         BlockRef    m_cur { };
 
-        std::vector< IRBlock >         m_blocks;
-        std::vector< IRInst >          m_insts;
-        std::vector< ValueRef >        m_operands;
-        std::vector< BlockRef >        m_succs;
-        std::vector< Value >           m_values;
-        std::vector< ValueRef >        m_block_params;
-        std::vector< uint32_t >        m_block_inst_starts;
-        std::vector< uint32_t >        m_block_param_offsets;
-        std::vector< uint32_t >        m_block_inst_ends;
-        std::vector< ExtFunc >         m_ext_funcs;
-        std::vector< Type >            m_ext_param_types;
-        std::vector< GlobalValueData > m_global_values;
-        std::vector< ExtSig >          m_signatures;
-        std::vector< StackSlotData >   m_stack_slots;
+        std::vector< IRBlock >                         m_blocks;
+        std::vector< IRInst >                          m_insts;
+        std::vector< ValueRef >                        m_operands;
+        std::vector< BlockRef >                        m_succs;
+        std::vector< Value >                           m_values;
+        support::ListPool< ValueRef >                  m_value_lists;
+        std::vector< support::EntityList< ValueRef > > m_params;
+        std::vector< std::array< support::EntityList< ValueRef >, 2 > > m_edge_args;
+        std::vector< ValueRef >                        m_alias;
+        std::vector< uint32_t >                        m_block_inst_starts;
+        std::vector< uint32_t >                        m_block_inst_ends;
+        std::vector< ExtFunc >                         m_ext_funcs;
+        std::vector< Type >                            m_ext_param_types;
+        std::vector< GlobalValueData >                 m_global_values;
+        std::vector< ExtSig >                          m_signatures;
+        std::vector< StackSlotData >                   m_stack_slots;
 
         [[nodiscard]] ValueRef push_value( const Type ty, const InstRef inst )
         {
@@ -386,10 +426,9 @@ namespace xiao::ir
             auto& blk        = m_blocks[ m_cur.id ];
             blk.succs_offset = static_cast< uint32_t >( m_succs.size( ) );
 
-            std::vector< ValueRef > ops;
-            if ( cond.id != ~0u ) ops.push_back( cond );
-            for ( const auto a : primary_args ) ops.push_back( a );
-            for ( const auto a : secondary_args ) ops.push_back( a );
+            auto& edges = m_edge_args[ m_cur.id ];
+            for ( const auto a : primary_args ) m_value_lists.push( edges[ 0 ], a );
+            for ( const auto a : secondary_args ) m_value_lists.push( edges[ 1 ], a );
 
             m_succs.push_back( primary );
             if ( op == IROp::brif )
@@ -402,7 +441,9 @@ namespace xiao::ir
                 blk.succs_count = 1;
             }
 
-            emit( op, Type::unit, ops );
+            if ( cond.id != ~0u ) emit( op, Type::unit, std::span { &cond, 1 } );
+            else
+                emit( op, Type::unit, { } );
             m_block_inst_ends[ m_cur.id ] = static_cast< uint32_t >( m_insts.size( ) );
         }
     };

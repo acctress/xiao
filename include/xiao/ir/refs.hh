@@ -13,6 +13,8 @@ namespace xiao::ir
     struct Ref
     {
         uint32_t id;
+
+        friend constexpr bool operator== ( Ref, Ref ) = default;
     };
 
     using ValueRef       = Ref< struct ValueTag >;

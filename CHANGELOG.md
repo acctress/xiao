@@ -21,6 +21,12 @@ counts as a breaking change.
 - `idiv`, `udiv`, `srem` and `urem` on `i8`, `i16` and `i32` operands, computed at their own width
 - Divisions record their trap sites: `integer_division_by_zero` for a zero divisor and
   `integer_overflow` for `idiv` of `MIN` by `-1`
+- `xiao-frontend/builder.hh`: `frontend::FunctionBuilder` builds SSA from variables. Declare a
+  variable, assign it with `def_var` and read it with `use_var`; block parameters and branch
+  arguments are placed for you once blocks are sealed. It follows Cranelift's `SSABuilder`
+- `IRBuilder::block_params`, `append_block_param`, `remove_block_param`, `append_branch_arg`,
+  `change_to_alias`, `resolve_aliases` and `current_block`, so block parameters and branch
+  arguments can be added after a block is built
 - `CMakePresets.json` with `clang-debug`, `clang-release`, `gcc-debug`, `gcc-release` and
   `consumer` presets
 

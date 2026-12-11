@@ -273,6 +273,7 @@ The following are covered by the promise above. Xiao's version is updated in `xi
 | Modules | `FuncId`, `DataId`, `Linkage`, `Signature`, `signature_of`, `DataDescription`, `ModuleError` and the `Module` interface |
 | xiao-jit | `JITBuilder` and `JITModule` |
 | xiao-object | `ObjectBuilder`, `ObjectModule` and `ObjectProduct` |
+| xiao-frontend | `FunctionBuilder` and `Variable` |
 
 ### Visible but not stable
 
@@ -291,6 +292,7 @@ These are public in C++, but may change in any release, including patch releases
 Everything else is internal and may change or be removed at any time. This includes:
 
 - Anything in a `detail` namespace.
+- `support::ListPool` and `support::EntityList`.
 - `xiao/isa/x86`, including `x86_64::inst` and the generated `inst/gen/insts.hh`. The x86 backend
   is reached through `isa::lookup_host`.
 - `xiao/regalloc` and `xiao/support`.
