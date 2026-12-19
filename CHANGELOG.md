@@ -2,7 +2,7 @@
 
 All notable changes to xiao are listed in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and xiao follows
-[Semantic Versioning](https://semver.org). See [API stability](README.md#api-stability) for what
+[Semantic Versioning](https://semver.org). See [API stability](README.md#status) for what
 counts as a breaking change.
 
 ## [Unreleased]
@@ -21,7 +21,7 @@ counts as a breaking change.
 - `idiv`, `udiv`, `srem` and `urem` on `i8`, `i16` and `i32` operands, computed at their own width
 - Divisions record their trap sites: `integer_division_by_zero` for a zero divisor and
   `integer_overflow` for `idiv` of `MIN` by `-1`
-- `xiao-frontend/builder.hh`: `frontend::FunctionBuilder` builds SSA from variables. Declare a
+- `xiao-frontend/builder.hpp`: `frontend::FunctionBuilder` builds SSA from variables. Declare a
   variable, assign it with `def_var` and read it with `use_var`; block parameters and branch
   arguments are placed for you once blocks are sealed. It follows Cranelift's `SSABuilder`
 - `IRBuilder::block_params`, `append_block_param`, `remove_block_param`, `append_branch_arg`,
@@ -44,6 +44,8 @@ counts as a breaking change.
 
 ### Changed
 
+- Headers now use `.hpp` and sources `.cpp`. Update includes, for example
+  `<xiao/ir/builder.hh>` becomes `<xiao/ir/builder.hpp>`
 - Shifts of narrow values shift at the value's width and mask the count to `bits - 1`. A narrow
   `ishl` by its width or more used to shift as 64 bits.
 - `srem x, -1` returns 0 for every `x`, as in Cranelift. `srem MIN, -1` used to fault.

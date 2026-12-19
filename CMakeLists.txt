@@ -44,10 +44,10 @@ if (XIAO_ISAGEN)
     add_subdirectory(tools/xiao-isagen)
 
     file(GLOB XIAO_X86_ISA CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/xiao/isa/x86/inst/defs/*.isa")
-    set(XIAO_X86_GEN_TESTS "${PROJECT_BINARY_DIR}/generated/tests/x86_insts_test.cc")
+    set(XIAO_X86_GEN_TESTS "${PROJECT_BINARY_DIR}/generated/tests/x86_insts_test.cpp")
 
     xiao_isagen(xiao_x86_gen
-            HEADER "${PROJECT_SOURCE_DIR}/include/xiao/isa/x86/inst/gen/insts.hh"
+            HEADER "${PROJECT_SOURCE_DIR}/include/xiao/isa/x86/inst/gen/insts.hpp"
             TESTS "${XIAO_X86_GEN_TESTS}"
             INPUTS ${XIAO_X86_ISA}
     )

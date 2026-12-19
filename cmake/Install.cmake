@@ -7,7 +7,7 @@ install(TARGETS xiao_headers EXPORT xiaoTargets)
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/include/"
         DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
         FILES_MATCHING
-        PATTERN "*.hh"
+        PATTERN "*.hpp"
         PATTERN "xiao-disasm" EXCLUDE
         PATTERN "defs" EXCLUDE
 )

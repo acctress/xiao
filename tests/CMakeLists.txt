@@ -7,8 +7,8 @@ FetchContent_Declare(catch2
 FetchContent_MakeAvailable(catch2)
 
 file(GLOB XIAO_TEST_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/*.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/*.hh"
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.hpp"
 )
 
 add_executable(xiao_tests ${XIAO_TEST_SOURCES})
