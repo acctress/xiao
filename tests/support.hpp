@@ -586,6 +586,11 @@ namespace xt {
                                 + static_cast<uint64_t>(static_cast<int64_t>(ir::slot_offset(i))));
                             break;
                         case ret: return i.ops_count ? get(op(i, 0)) : 0;
+                        case br_table: {
+                            const uint64_t last = b.succs_count - 1;
+                            block = fn.succs[b.succs_offset + std::min(get(op(i, 0)), last)].id;
+                            goto next_block;
+                        }
                         case br:
                         case brif: {
                             uint32_t target{fn.succs[b.succs_offset].id};

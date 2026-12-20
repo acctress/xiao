@@ -18,6 +18,7 @@
 #include <cassert>
 #include <optional>
 #include <span>
+#include <unordered_map>
 #include <vector>
 
 namespace xiao::x86_64
@@ -124,6 +125,7 @@ namespace xiao::x86_64
                 case icmp: lower_icmp( inst ); break;
                 case br: lower_br( block, inst ); break;
                 case brif: lower_brif( block, inst ); break;
+                case br_table: lower_br_table( block, inst ); break;
                 case idiv: lower_div( inst, true, false ); break;
                 case udiv: lower_div( inst, false, false ); break;
                 case srem: lower_div( inst, true, true ); break;
@@ -231,7 +233,7 @@ namespace xiao::x86_64
         std::vector< BlockId >                                   m_block_map { };
         std::vector< BlockId >                                   m_term_succs { };
         std::vector< PendingEdge >                               m_pending_edges { };
-        std::vector< std::array< std::optional< BlockId >, 2 > > m_edges { };
+        std::vector< std::vector< std::optional< BlockId > > >   m_edges { };
         std::vector< bool >                                      m_needs_reg { };
         std::vector< bool >                                      m_fused { };
         std::vector< uint32_t >                                  m_pred_count { };
@@ -582,7 +584,23 @@ namespace xiao::x86_64
             if ( b.insts_count == 0 ) return;
 
             const auto& term = fn.insts[ b.insts_offset + b.insts_count - 1 ];
+            if ( term.op == ir::IROp::br_table )
+            {
+                auto& edges = m_edges[ i ];
+                edges.assign( b.succs_count, std::nullopt );
+                std::unordered_map< uint32_t, BlockId > made;
+                for ( uint32_t k { 0 }; k < b.succs_count; ++k )
+                    if ( const auto target = fn.succs[ b.succs_offset + k ].id; m_pred_count[ target ] > 1 )
+                    {
+                        auto [ it, fresh ] = made.try_emplace( target );
+                        if ( fresh ) it->second = m_builder.start_block( );
+                        edges[ k ] = it->second;
+                    }
+                return;
+            }
             if ( term.op != ir::IROp::brif ) return;
+
+            m_edges[ i ].assign( 2, std::nullopt );
 
             const auto [ then_args, else_args ] = ir::branch_args( fn, b, term );
             for ( const uint32_t side : { 1u, 0u } )
@@ -624,6 +642,48 @@ namespace xiao::x86_64
 
             m_term_succs.push_back( targets[ 0 ] );
             m_term_succs.push_back( targets[ 1 ] );
+        }
+
+        void lower_br_table( const ir::IRBlock& block, const ir::IRInst& inst )
+        {
+            const auto  succs = m_fn->succs.subspan( block.succs_offset, block.succs_count );
+            const auto& edges = m_edges[ m_cur_block - 1 ];
+            const auto  n     = static_cast< int64_t >( succs.size( ) - 1 );
+
+            const auto idx   = Reg::from_vreg( alloc_vreg( ir::Type::i64 ) );
+            const auto bound = Reg::from_vreg( alloc_vreg( ir::Type::i64 ) );
+            extend_to_64( idx, reg_for( operand( inst, 0 ) ), type_of( operand( inst, 0 ) ), false );
+            m_builder.push( inst::MovImm { .dst = bound, .imm = n } );
+            m_builder.push( inst::cmpq_rm { idx, GprMem { bound } } );
+            m_builder.push( inst::cmovq_rm { idx, GprMem { bound }, CC::AE } );
+
+            std::vector< BlockId > targets;
+            targets.reserve( succs.size( ) );
+            for ( auto k = 0uz; k < succs.size( ); ++k )
+            {
+                const auto id = succs[ k ].id;
+                targets.push_back( edges[ k ].value_or( m_block_map[ id ] ) );
+            }
+
+            std::vector< uint32_t > queued;
+            for ( auto k = 0uz; k < succs.size( ); ++k )
+                if ( edges[ k ] && std::ranges::find( queued, edges[ k ]->id ) == queued.end( ) )
+                {
+                    queued.push_back( edges[ k ]->id );
+                    const auto id = succs[ k ].id;
+                    m_pending_edges.push_back(
+                        { .block = *edges[ k ], .args = { }, .target = &m_fn->blocks[ id ], .target_id = m_block_map[ id ] } );
+                }
+
+            auto unique = targets;
+            std::ranges::sort( unique, { }, &BlockId::id );
+            const auto [ first, last ] = std::ranges::unique( unique, { }, &BlockId::id );
+            unique.erase( first, last );
+            m_term_succs.insert( m_term_succs.end( ), unique.begin( ), unique.end( ) );
+
+            m_builder.push( inst::JmpTable { .index   = idx,
+                                             .tmp     = Reg::from_vreg( alloc_vreg( ir::Type::i64 ) ),
+                                             .targets = std::move( targets ) } );
         }
 
         void lower_func_addr( const ir::IRInst& inst )

@@ -77,7 +77,7 @@ namespace xiao::x86_64
         [[nodiscard]] MachTerminator is_term( ) const noexcept
         {
             if ( inner.is< inst::ret >( ) ) return MachTerminator::Ret;
-            if ( inner.is< inst::Jmp >( ) || inner.is< inst::Jcc >( ) ) return MachTerminator::Branch;
+            if ( inner.is< inst::Jmp >( ) || inner.is< inst::Jcc >( ) || inner.is< inst::JmpTable >( ) ) return MachTerminator::Branch;
             return MachTerminator::None;
         }
 

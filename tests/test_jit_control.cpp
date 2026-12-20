@@ -1,5 +1,7 @@
 #include "support.hpp"
 
+#include <xiao-frontend/builder.hpp>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -1052,4 +1054,146 @@ TEST_CASE( "control flow results agree with the interpreter", "[jit][control]" )
             CAPTURE( x, y );
             CHECK( u( f( x, y ) ) == oracle( f, { u( x ), u( y ) } ) );
         }
+}
+
+namespace
+{
+    Compiled< int64_t( int64_t ) > value_table( const int n )
+    {
+        return compile< int64_t( int64_t ) >( Type::i64, { Type::i64 },
+                                              [ = ]( ir::IRBuilder& b, const Args& a )
+                                              {
+                                                  std::vector< ir::BlockRef > targets;
+                                                  for ( int k { 0 }; k < n; ++k ) targets.push_back( b.add_block( { } ) );
+                                                  const auto dflt = b.add_block( { } );
+                                                  b.br_table( a[ 0 ], dflt, targets );
+                                                  for ( int k { 0 }; k < n; ++k )
+                                                  {
+                                                      b.switch_to_block( targets[ k ] );
+                                                      b.ret( k64( b, 10 * ( k + 1 ) ) );
+                                                  }
+                                                  b.switch_to_block( dflt );
+                                                  b.ret( k64( b, -1 ) );
+                                              } );
+    }
+} // namespace
+
+TEST_CASE( "br_table jumps to the indexed target", "[jit][control][br_table]" )
+{
+    const auto f = value_table( 4 );
+    for ( int64_t i { 0 }; i < 4; ++i ) CHECK( f( i ) == 10 * ( i + 1 ) );
+
+    const auto&    fn = *f.jit->irm.get( ir::FunctionRef { 0 } );
+    const uint64_t two[] { 2 };
+    CHECK( Interp { }.run( fn, two ) == 30 );
+}
+
+TEST_CASE( "br_table takes the default for out of range indices", "[jit][control][br_table]" )
+{
+    const auto f = value_table( 4 );
+    for ( const int64_t i : { int64_t { 4 }, int64_t { 1000 }, int64_t { -1 }, std::numeric_limits< int64_t >::min( ) } )
+    {
+        CAPTURE( i );
+        CHECK( f( i ) == -1 );
+    }
+}
+
+TEST_CASE( "br_table zero extends a narrow index", "[jit][control][br_table]" )
+{
+    auto f = compile< int64_t( int8_t ) >( Type::i64, { Type::i8 },
+                                           []( ir::IRBuilder& b, const Args& a )
+                                           {
+                                               std::vector< ir::BlockRef > targets;
+                                               for ( int k { 0 }; k < 4; ++k ) targets.push_back( b.add_block( { } ) );
+                                               const auto dflt = b.add_block( { } );
+                                               b.br_table( a[ 0 ], dflt, targets );
+                                               for ( int k { 0 }; k < 4; ++k )
+                                               {
+                                                   b.switch_to_block( targets[ k ] );
+                                                   b.ret( k64( b, k ) );
+                                               }
+                                               b.switch_to_block( dflt );
+                                               b.ret( k64( b, -1 ) );
+                                           } );
+    CHECK( f( 3 ) == 3 );
+    CHECK( f( -1 ) == -1 );
+    CHECK( f( -128 ) == -1 );
+}
+
+TEST_CASE( "br_table with 300 targets", "[jit][control][br_table]" )
+{
+    const auto f = value_table( 300 );
+    CHECK( f( 0 ) == 10 );
+    CHECK( f( 150 ) == 1510 );
+    CHECK( f( 299 ) == 3000 );
+    CHECK( f( 300 ) == -1 );
+}
+
+TEST_CASE( "br_table with an empty table always takes the default", "[jit][control][br_table]" )
+{
+    const auto f = value_table( 0 );
+    for ( const int64_t i : { int64_t { 0 }, int64_t { 1 }, int64_t { -1 } } ) CHECK( f( i ) == -1 );
+}
+
+TEST_CASE( "br_table entries share a target that has another predecessor", "[jit][control][br_table]" )
+{
+    auto f = compile< int64_t( int64_t ) >( Type::i64, { Type::i64 },
+                                            []( ir::IRBuilder& b, const Args& a )
+                                            {
+                                                const auto tbl    = b.add_block( { } );
+                                                const auto other  = b.add_block( { } );
+                                                const auto shared = b.add_block( { } );
+                                                const auto dflt   = b.add_block( { } );
+                                                b.brif( b.icmp( CC::sge, a[ 0 ], k64( b, 100 ) ), other, { }, tbl, { } );
+                                                b.switch_to_block( tbl );
+                                                b.br_table( a[ 0 ], dflt, std::vector { shared, shared, shared } );
+                                                b.switch_to_block( other );
+                                                b.br( shared );
+                                                b.switch_to_block( shared );
+                                                b.ret( k64( b, 7 ) );
+                                                b.switch_to_block( dflt );
+                                                b.ret( k64( b, -1 ) );
+                                            } );
+    CHECK( f( 0 ) == 7 );
+    CHECK( f( 2 ) == 7 );
+    CHECK( f( 3 ) == -1 );
+    CHECK( f( 150 ) == 7 );
+}
+
+TEST_CASE( "frontend br_table merges a variable assigned in its targets", "[jit][control][br_table][frontend]" )
+{
+    auto f = compile< int64_t( int64_t ) >( Type::i64, { Type::i64 },
+                                            []( ir::IRBuilder& b )
+                                            {
+                                                frontend::FunctionBuilder fb { b };
+                                                const auto                entry = fb.add_block( std::vector { Type::i64 } );
+                                                const auto                ta    = fb.add_block( );
+                                                const auto                tb    = fb.add_block( );
+                                                const auto                dflt  = fb.add_block( );
+                                                const auto                join  = fb.add_block( );
+                                                const auto                x     = fb.declare_var( Type::i64 );
+
+                                                fb.switch_to_block( entry );
+                                                const auto p = b.block_param( entry, 0 );
+                                                fb.def_var( x, b.imul( p, k64( b, 2 ) ) );
+                                                fb.br_table( p, dflt, std::vector { ta, tb } );
+
+                                                fb.switch_to_block( ta );
+                                                fb.def_var( x, b.iadd( fb.use_var( x ), k64( b, 1 ) ) );
+                                                fb.br( join );
+
+                                                fb.switch_to_block( tb );
+                                                fb.def_var( x, b.iadd( fb.use_var( x ), k64( b, 2 ) ) );
+                                                fb.br( join );
+
+                                                fb.switch_to_block( dflt );
+                                                fb.br( join );
+
+                                                fb.switch_to_block( join );
+                                                b.ret( fb.use_var( x ) );
+                                                fb.seal_all_blocks( );
+                                            } );
+    CHECK( f( 0 ) == 1 );
+    CHECK( f( 1 ) == 4 );
+    CHECK( f( 5 ) == 10 );
 }

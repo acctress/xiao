@@ -247,11 +247,12 @@ TEST_CASE( "x86 is_term classifies terminators", "[x86][inst]" )
     }
                .is_term( )
            == MachTerminator::Branch );
+    CHECK( X86Inst { inst::JmpTable { } }.is_term( ) == MachTerminator::Branch );
 
     std::size_t terms { 0 };
     for ( const auto& i : every_kind( ) )
         if ( i.is_term( ) != MachTerminator::None ) ++terms;
-    CHECK( terms == 3 );
+    CHECK( terms == 4 );
 }
 
 TEST_CASE( "x86 is_call only for direct and indirect calls", "[x86][inst]" )
