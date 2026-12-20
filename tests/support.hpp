@@ -9,6 +9,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstdint>
@@ -107,7 +108,7 @@ namespace xt {
         jit::JITModule mod;
 
         [[nodiscard]] module::FuncId import(const std::string_view name, const Type ret,
-                                            const std::vector<Type> &params,
+                                            const std::vector<ir::AbiParam> &params,
                                             const codegen::CallConv cc = codegen::host_call_conv()) {
             const auto id = mod.declare_function(name, module::Linkage::Import,
                                                  module::Signature{.params = params, .ret = ret, .cc = cc});
@@ -116,7 +117,7 @@ namespace xt {
         }
 
         [[nodiscard]] module::FuncId declare(const std::string_view name, const Type ret,
-                                             const std::vector<Type> &params,
+                                             const std::vector<ir::AbiParam> &params,
                                              const module::Linkage linkage = module::Linkage::Export,
                                              const codegen::CallConv cc = codegen::host_call_conv()) {
             const auto id = mod.declare_function(name, linkage, module::Signature{.params = params, .ret = ret, .cc = cc});
@@ -127,13 +128,15 @@ namespace xt {
         template<typename Body>
         void build(const module::FuncId id, Body &&body) {
             const auto &decl = mod.declarations().get(id);
-            const auto ref = irm.declare(decl.name, decl.sig.ret, std::span<const Type>{decl.sig.params}, decl.sig.cc);
+            const auto ref = irm.declare(decl.name, decl.sig.ret, std::span<const ir::AbiParam>{decl.sig.params}, decl.sig.cc);
             auto &fn = *irm.get(ref);
 
             {
                 ir::IRBuilder b{fn};
                 if constexpr (std::is_invocable_v<Body, ir::IRBuilder &, const Args &>) {
-                    const auto entry = b.add_block(std::span<const Type>{decl.sig.params});
+                    std::vector<Type> tys(decl.sig.params.size());
+                    std::ranges::transform(decl.sig.params, tys.begin(), &ir::AbiParam::ty);
+                    const auto entry = b.add_block(std::span<const Type>{tys});
                     b.switch_to_block(entry);
                     Args args;
                     for (uint16_t i{0}; i < decl.sig.params.size(); ++i) args.push_back(b.param(i));
@@ -155,7 +158,7 @@ namespace xt {
         }
 
         template<typename Body>
-        module::FuncId define(const std::string_view name, const Type ret, const std::vector<Type> &params, Body &&body,
+        module::FuncId define(const std::string_view name, const Type ret, const std::vector<ir::AbiParam> &params, Body &&body,
                               const module::Linkage linkage = module::Linkage::Export) {
             const auto id = declare(name, ret, params, linkage);
             build(id, std::forward<Body>(body));
@@ -188,7 +191,7 @@ namespace xt {
     };
 
     template<typename F, typename Body>
-    [[nodiscard]] Compiled<F> compile(const Type ret, const std::vector<Type> &params, Body &&body) {
+    [[nodiscard]] Compiled<F> compile(const Type ret, const std::vector<ir::AbiParam> &params, Body &&body) {
         Compiled<F> c;
         c.jit = std::make_unique<Jit>();
         const auto id = c.jit->define("f", ret, params, std::forward<Body>(body));

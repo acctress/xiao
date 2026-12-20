@@ -22,7 +22,7 @@ namespace {
         ir::IRFunction *fn{};
 
         Fn(const Type ret, const std::vector<Type> &params) : fn{
-            irm.get(irm.declare("f", ret, std::span<const Type>{params}))
+            irm.get(irm.declare("f", ret, std::vector<ir::AbiParam>{params.begin(), params.end()}))
         } {
         }
 
@@ -295,7 +295,7 @@ TEST_CASE("verifier rejects a call with too many arguments", "[verifier]") {
     const auto errs
             = errors_of(Type::unit, {Type::i64},
                         [](ir::IRBuilder &b) {
-                            const auto f = b.import_function({ir::extns::function, 0}, std::span<const Type>{},
+                            const auto f = b.import_function({ir::extns::function, 0}, std::span<const ir::AbiParam>{},
                                                              Type::unit, cc, true);
                             (void) b.call(f, Args{b.param(0), b.param(0)});
                             b.ret();
@@ -835,7 +835,7 @@ TEST_CASE("verifier rejects func_addr with a non pointer result", "[verifier]") 
     const auto errs
             = errors_of(Type::unit, {},
                         [ & ](ir::IRBuilder &b) {
-                            const auto f = b.import_function({ir::extns::function, 0}, std::span<const Type>{},
+                            const auto f = b.import_function({ir::extns::function, 0}, std::span<const ir::AbiParam>{},
                                                              Type::unit, cc, true);
                             (void) b.func_addr(ty, f);
                             b.ret();
@@ -857,7 +857,7 @@ TEST_CASE("verifier rejects func_addr with operands", "[verifier]") {
     ValueRef r{};
     f.build(
         [ & ](ir::IRBuilder &b) {
-            const auto callee = b.import_function({ir::extns::function, 0}, std::span<const Type>{}, Type::unit, cc,
+            const auto callee = b.import_function({ir::extns::function, 0}, std::span<const ir::AbiParam>{}, Type::unit, cc,
                                                   true);
             b.switch_to_block(b.add_block({}));
             r = b.func_addr(Type::ptr, callee);
@@ -871,7 +871,7 @@ TEST_CASE("verifier rejects call_indirect through an unknown signature", "[verif
     Fn f{Type::unit, {Type::ptr}};
     f.build(
         [](ir::IRBuilder &b) {
-            const auto s = b.import_signature(std::span<const Type>{}, Type::unit, cc);
+            const auto s = b.import_signature(std::span<const ir::AbiParam>{}, Type::unit, cc);
             b.switch_to_block(b.add_block({Type::ptr}));
             b.call_indirect(s, b.param(0), {});
             b.ret();
@@ -893,7 +893,7 @@ TEST_CASE("verifier rejects call_indirect with the wrong argument count", "[veri
 TEST_CASE("verifier rejects call_indirect through a non pointer callee", "[verifier]") {
     const auto errs = errors_of(Type::unit, {Type::i64},
                                 [](ir::IRBuilder &b) {
-                                    const auto s = b.import_signature(std::span<const Type>{}, Type::unit, cc);
+                                    const auto s = b.import_signature(std::span<const ir::AbiParam>{}, Type::unit, cc);
                                     b.call_indirect(s, b.param(0), {});
                                     b.ret();
                                 });
@@ -1326,7 +1326,7 @@ TEST_CASE("visitor visits a function without blocks", "[visitor]") {
 TEST_CASE("visitor visit_module walks functions in declaration order", "[visitor]") {
     ir::IRModule irm;
     for (int i{0}; i < 3; ++i) {
-        const auto ref = irm.declare("f" + std::to_string(i), Type::unit, std::span<const Type>{});
+        const auto ref = irm.declare("f" + std::to_string(i), Type::unit, std::span<const ir::AbiParam>{});
         ir::IRBuilder b{*irm.get(ref)};
         b.switch_to_block(b.add_block({}));
         b.ret();

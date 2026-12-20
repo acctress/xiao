@@ -18,7 +18,7 @@ using codegen::PReg;
 namespace
 {
     [[nodiscard]] ABISig sig( const CallConv cc, const std::vector< Type >& params, const std::vector< Type >& rets = { } )
-    { return host_abi( ).compute( cc, params, rets ); }
+    { return host_abi( ).compute( cc, std::vector< ir::AbiParam > { params.begin( ), params.end( ) }, rets ); }
 
     [[nodiscard]] std::vector< PReg > regs_of( const std::vector< codegen::ArgLoc >& locs )
     {

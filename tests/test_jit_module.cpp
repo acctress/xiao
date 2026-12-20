@@ -21,7 +21,7 @@ namespace
     int64_t h_third( const int64_t x )
     { return x + 3; }
 
-    module::Signature sig( const std::vector< Type >& params, const Type ret )
+    module::Signature sig( const std::vector< ir::AbiParam >& params, const Type ret )
     { return module::Signature { .params = params, .ret = ret, .cc = codegen::host_call_conv( ) }; }
 
     ir::IRFunction& simple_fn( ir::IRModule& irm, const std::string_view name, const int64_t value )

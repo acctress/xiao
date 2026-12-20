@@ -28,7 +28,7 @@ namespace
             object::ObjectBuilder { isa::lookup_host( ), "unit" }
         };
 
-        module::FuncId declare( const std::string_view name, const Type ret, const std::vector< Type >& params, const Linkage linkage )
+        module::FuncId declare( const std::string_view name, const Type ret, const std::vector< ir::AbiParam >& params, const Linkage linkage )
         {
             const auto id = mod.declare_function( name, linkage, module::Signature { .params = params, .ret = ret } );
             REQUIRE( id.has_value( ) );
@@ -46,11 +46,13 @@ namespace
         codegen::CompiledCode build( const module::FuncId id, Body&& body )
         {
             const auto& decl = mod.declarations( ).get( id );
-            const auto  ref  = irm.declare( decl.name, decl.sig.ret, std::span< const Type > { decl.sig.params }, decl.sig.cc );
+            const auto  ref  = irm.declare( decl.name, decl.sig.ret, std::span< const ir::AbiParam > { decl.sig.params }, decl.sig.cc );
             auto&       fn   = *irm.get( ref );
             {
                 ir::IRBuilder b { fn };
-                const auto    entry = b.add_block( std::span< const Type > { decl.sig.params } );
+                std::vector< Type > tys( decl.sig.params.size( ) );
+                std::ranges::transform( decl.sig.params, tys.begin( ), &ir::AbiParam::ty );
+                const auto    entry = b.add_block( std::span< const Type > { tys } );
                 b.switch_to_block( entry );
                 Args args;
                 for ( uint16_t i { 0 }; i < decl.sig.params.size( ); ++i ) args.push_back( b.param( i ) );

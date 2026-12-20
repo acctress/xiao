@@ -40,9 +40,10 @@ namespace xiao::module
 
     struct Signature
     {
-        std::vector< ir::Type > params { };
-        ir::Type                ret { ir::Type::unit };
-        codegen::CallConv       cc { codegen::host_call_conv( ) };
+        std::vector< ir::AbiParam > params { };
+        ir::Type                    ret { ir::Type::unit };
+        codegen::CallConv           cc { codegen::host_call_conv( ) };
+        bool                        variadic { };
 
         friend bool operator== ( const Signature&, const Signature& ) = default;
     };
@@ -320,7 +321,7 @@ namespace xiao::module
     {
         const auto& decl = declarations( ).get( id );
         return builder.import_function( ir::ExternalName { ir::extns::function, id.id }, decl.sig.params, decl.sig.ret, decl.sig.cc,
-                                        decl.linkage != Linkage::Import );
+                                        decl.linkage != Linkage::Import, decl.sig.variadic );
     }
 
     inline ir::GlobalValueRef Module::declare_data_in_func( const DataId id, ir::IRBuilder& builder ) const

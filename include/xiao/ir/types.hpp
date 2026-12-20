@@ -22,6 +22,39 @@ namespace xiao::ir
         unit
     };
 
+    enum class ParamPurpose : uint8_t
+    {
+        normal,
+        sret,
+        byval
+    };
+
+    struct AbiParam
+    {
+        Type         ty { };
+        ParamPurpose purpose { ParamPurpose::normal };
+        uint32_t     size { };
+
+        constexpr AbiParam( ) = default;
+
+        constexpr AbiParam( const Type t ) noexcept : ty { t } { }
+
+        constexpr AbiParam( const Type t, const ParamPurpose p, const uint32_t bytes = 0 ) noexcept :
+            ty { t },
+            purpose { p },
+            size { bytes }
+        {
+        }
+
+        [[nodiscard]] static constexpr AbiParam sret( ) noexcept
+        { return { Type::ptr, ParamPurpose::sret }; }
+
+        [[nodiscard]] static constexpr AbiParam byval( const uint32_t bytes ) noexcept
+        { return { Type::ptr, ParamPurpose::byval, bytes }; }
+
+        [[nodiscard]] friend constexpr bool operator== ( const AbiParam&, const AbiParam& ) = default;
+    };
+
     [[nodiscard]] constexpr bool is_int( const Type t ) noexcept
     { return t == Type::i8 || t == Type::i16 || t == Type::i32 || t == Type::i64 || t == Type::ptr; }
 
@@ -64,6 +97,23 @@ struct std::formatter< xiao::ir::Type >
             case xiao::ir::Type::f64: return std::format_to( ctx.out( ), "f64" );
             case xiao::ir::Type::ptr: return std::format_to( ctx.out( ), "ptr" );
             case xiao::ir::Type::unit: return std::format_to( ctx.out( ), "unit" );
+        }
+    }
+};
+
+template <>
+struct std::formatter< xiao::ir::AbiParam >
+{
+    constexpr auto parse( auto& ctx )
+    { return ctx.begin( ); }
+
+    auto format( const xiao::ir::AbiParam& p, auto& ctx ) const
+    {
+        switch ( p.purpose )
+        {
+            case xiao::ir::ParamPurpose::sret: return std::format_to( ctx.out( ), "sret {}", p.ty );
+            case xiao::ir::ParamPurpose::byval: return std::format_to( ctx.out( ), "byval({}) {}", p.size, p.ty );
+            default: return std::format_to( ctx.out( ), "{}", p.ty );
         }
     }
 };

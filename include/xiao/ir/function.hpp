@@ -20,9 +20,9 @@ namespace xiao::ir
     //! @returns The return type and a flat parameter type list.
     struct IRSig
     {
-        Type              ret { };
-        std::span< Type > params { };
-        codegen::CallConv cc { codegen::host_call_conv( ) };
+        Type                  ret { };
+        std::span< AbiParam > params { };
+        codegen::CallConv     cc { codegen::host_call_conv( ) };
     };
 
     //! @brief A function this function calls
@@ -34,6 +34,7 @@ namespace xiao::ir
         uint16_t          params_count { };
         codegen::CallConv cc { };
         bool              colocated { };
+        bool              variadic { };
     };
 
     struct ExtSig
@@ -42,6 +43,7 @@ namespace xiao::ir
         uint32_t          params_offset { };
         uint16_t          params_count { };
         codegen::CallConv cc { };
+        bool              variadic { };
     };
 
     struct GlobalValueData
@@ -72,7 +74,7 @@ namespace xiao::ir
         std::span< Value >           values { };
         std::span< ValueRef >        block_params { };
         std::span< ExtFunc >         ext_funcs { };
-        std::span< Type >            ext_param_types { };
+        std::span< AbiParam >        ext_param_types { };
         std::span< GlobalValueData > global_values { };
         std::span< ExtSig >          signatures { };
         std::span< StackSlotData >   stack_slots { };

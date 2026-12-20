@@ -37,6 +37,7 @@ namespace xiao::x86_64
             m_fn        = &fn;
             m_vreg_c    = Reg::pinned_count;
             m_cur_block = 0;
+            m_sret      = Reg::invalid( );
             m_value_regs.clear( );
             m_term_succs.clear( );
             m_pending_edges.clear( );
@@ -222,8 +223,9 @@ namespace xiao::x86_64
         ir::IRFunction*                                          m_fn { nullptr };
         const MachineEnv&                                        m_env;
         const ABISpec&                                           m_abi;
-        codegen::Flags                                           m_flags;
+        Flags                                                    m_flags;
         ABISig                                                   m_sig { };
+        Reg                                                      m_sret { Reg::invalid( ) };
         VCodeBuilder< X86Inst >                                  m_builder { };
         std::vector< VReg >                                      m_value_regs { };
         std::vector< BlockId >                                   m_block_map { };
@@ -320,6 +322,12 @@ namespace xiao::x86_64
                 const auto& loc = m_sig.params[ i ];
                 const auto  val = fn.block_params[ entry.params_offset + i ];
 
+                if ( loc.is_struct( ) )
+                {
+                    m_builder.push( inst::leaq_rm { .dst = reg_for( val ), .src = incoming_arg( loc.stack_struct( ).offset ) } );
+                    continue;
+                }
+
                 if ( loc.is_reg( ) )
                 {
                     mov( reg_for( val ), Reg::from_preg( loc.reg( ) ) );
@@ -328,6 +336,9 @@ namespace xiao::x86_64
 
                 push_load( reg_for( val ), GprMem { incoming_arg( loc.stack_offset( ) ) }, loc.ty );
             }
+
+            if ( !fn.sig.params.empty( ) && fn.sig.params[ 0 ].purpose == ir::ParamPurpose::sret )
+                m_sret = reg_for( fn.block_params[ entry.params_offset ] );
         }
 
         [[nodiscard]] std::optional< int64_t > const_value( const ir::ValueRef ref ) const noexcept
@@ -472,6 +483,8 @@ namespace xiao::x86_64
 
                 mov( Reg::from_preg( ret_preg ), src );
             }
+
+            if ( m_sret.valid( ) ) mov( Reg::from_preg( RAX ), m_sret );
 
             m_builder.push( inst::ret { } );
         }
@@ -1160,12 +1173,8 @@ namespace xiao::x86_64
 
             if ( !is_signed && bits == 64 )
             {
-                m_builder.push( inst::CvtFloatToU64 { .f64      = f64,
-                                                      .sat      = sat,
-                                                      .src      = src,
-                                                      .dst      = dst,
-                                                      .tmp_gpr  = temp( ),
-                                                      .tmp_xmm  = temp_float( ) } );
+                m_builder.push(
+                    inst::CvtFloatToU64 { .f64 = f64, .sat = sat, .src = src, .dst = dst, .tmp_gpr = temp( ), .tmp_xmm = temp_float( ) } );
                 return;
             }
             if ( is_signed && bits >= 32 )
@@ -1302,8 +1311,18 @@ namespace xiao::x86_64
             Reg                               reg { };
         };
 
-        void emit_call( const ir::IRInst& inst, const std::span< const ir::Type > params, const ir::Type ret, const CallConv cc,
-                        const uint16_t first_arg, const CallTarget target )
+        void copy_byval( const Reg src, const StackStruct& dst )
+        {
+            for ( int32_t off { }; off < static_cast< int32_t >( dst.size ); off += 8 )
+            {
+                const auto tmp = Reg::from_vreg( alloc_vreg( ir::Type::i64 ) );
+                m_builder.push( inst::movq_rm { tmp, GprMem { AddressMode { .base = src, .disp = off } } } );
+                m_builder.push( inst::movq_mr { GprMem { outgoing_arg( dst.offset + off ) }, tmp } );
+            }
+        }
+
+        void emit_call( const ir::IRInst& inst, const std::span< const ir::AbiParam > params, const ir::Type ret, const CallConv cc,
+                        const uint16_t first_arg, const CallTarget target, const bool variadic )
         {
             std::vector< ir::Type > rets;
             if ( ret != ir::Type::unit ) rets.push_back( ret );
@@ -1316,6 +1335,13 @@ namespace xiao::x86_64
             };
 
             for ( auto i { 0uz }; i < params.size( ); ++i )
+            {
+                if ( const auto& loc = csig.params[ i ]; loc.is_struct( ) )
+                {
+                    copy_byval( arg( i ), loc.stack_struct( ) );
+                    continue;
+                }
+
                 if ( const auto& loc = csig.params[ i ]; loc.is_stack( ) )
                 {
                     const auto slot = outgoing_arg( loc.stack_offset( ) );
@@ -1325,6 +1351,7 @@ namespace xiao::x86_64
                     else
                         m_builder.push( inst::movq_mr { GprMem { slot }, arg( i ) } );
                 }
+            }
 
             std::vector< PReg > args;
             args.reserve( params.size( ) );
@@ -1334,6 +1361,23 @@ namespace xiao::x86_64
                 if ( !loc.is_reg( ) ) continue;
                 args.push_back( loc.reg( ) );
                 mov( Reg::from_preg( loc.reg( ) ), arg( i ) );
+            }
+
+            if ( variadic && cc == CallConv::WindowsFastcall )
+                for ( auto i { 0uz }; i < std::min( csig.params.size( ), std::size( k_win64_int_args ) ); ++i )
+                    if ( const auto& l = csig.params[ i ]; l.is_reg( ) && l.reg( ).rc( ) == RegClass::Float )
+                    {
+                        const auto gpr = k_win64_int_args[ i ];
+                        m_builder.push( inst::movq_b { GprMem { Reg::from_preg( gpr ) }, Reg::from_preg( l.reg( ) ) } );
+                        args.push_back( gpr );
+                    }
+
+            if ( variadic && cc == CallConv::SystemV )
+            {
+                const auto vec_regs = std::ranges::count_if( csig.params, []( const ArgLoc& l )
+                                                             { return l.is_reg( ) && l.reg( ).rc( ) == RegClass::Float; } );
+                m_builder.push( inst::MovImm { .dst = Reg::from_preg( RAX ), .imm = vec_regs } );
+                args.push_back( RAX );
             }
 
             const auto ret_preg = rets.empty( ) ? PReg::invalid( ) : csig.rets[ 0 ].reg( );
@@ -1359,25 +1403,33 @@ namespace xiao::x86_64
 
         void lower_call( const ir::IRInst& inst )
         {
-            const auto& [ name, ret, params_offset, params_count, cc, colocated ] = m_fn->ext_funcs[ inst.imm ];
+            const auto& [ name, ret, params_offset, params_count, cc, colocated, variadic ] = m_fn->ext_funcs[ inst.imm ];
             const auto params = m_fn->ext_param_types.subspan( params_offset, params_count );
+
+            std::vector< ir::AbiParam > all { params.begin( ), params.end( ) };
+            for ( auto i = params.size( ); i < inst.ops_count; ++i ) all.emplace_back( type_of( operand( inst, static_cast< uint16_t >( i ) ) ) );
 
             if ( colocated )
             {
-                emit_call( inst, params, ret, cc, 0, CallTarget { .name = name } );
+                emit_call( inst, all, ret, cc, 0, CallTarget { .name = name }, variadic );
                 return;
             }
 
             const auto target = Reg::from_vreg( alloc_vreg( ir::Type::i64 ) );
             m_builder.push( inst::LoadExtName { .dst = target, .name = name } );
-            emit_call( inst, params, ret, cc, 0, CallTarget { .reg = target } );
+            emit_call( inst, all, ret, cc, 0, CallTarget { .reg = target }, variadic );
         }
 
         void lower_call_indirect( const ir::IRInst& inst )
         {
             const auto& sig    = m_fn->signatures[ inst.imm ];
             const auto  params = m_fn->ext_param_types.subspan( sig.params_offset, sig.params_count );
-            emit_call( inst, params, sig.ret, sig.cc, 1, CallTarget { .reg = reg_for( m_fn->operands[ inst.ops_offset ] ) } );
+
+            std::vector< ir::AbiParam > all { params.begin( ), params.end( ) };
+            for ( auto i = params.size( ) + 1; i < inst.ops_count; ++i )
+                all.emplace_back( type_of( operand( inst, static_cast< uint16_t >( i ) ) ) );
+
+            emit_call( inst, all, sig.ret, sig.cc, 1, CallTarget { .reg = reg_for( m_fn->operands[ inst.ops_offset ] ) }, sig.variadic );
         }
 
         [[nodiscard]] static constexpr CC icmp_cc( const ir::ICmpCC cc ) noexcept

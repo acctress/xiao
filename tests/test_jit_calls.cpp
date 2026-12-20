@@ -1042,7 +1042,7 @@ TEST_CASE( "call result selected between branches", "[jit][calls]" )
 TEST_CASE( "read eight parameters with the last four on the stack", "[jit][calls]" )
 {
     Jit        j { host_builder( ) };
-    const auto id = j.define( "f", Type::i64, std::vector< Type >( 8, Type::i64 ),
+    const auto id = j.define( "f", Type::i64, std::vector< ir::AbiParam >( 8, Type::i64 ),
                               [ & ]( ir::IRBuilder& b, const Args& a )
                               {
                                   auto sum = b.iconst( Type::i64, 0 );
@@ -1072,7 +1072,7 @@ TEST_CASE( "read stack parameters in a function that makes a call", "[jit][calls
 {
     Jit        j { host_builder( ) };
     const auto callee = j.import( "h_one", Type::i64, { Type::i64 } );
-    const auto id     = j.define( "f", Type::i64, std::vector< Type >( 8, Type::i64 ),
+    const auto id     = j.define( "f", Type::i64, std::vector< ir::AbiParam >( 8, Type::i64 ),
                                   [ & ]( ir::IRBuilder& b, const Args& a )
                                   {
                                   const auto fr = j.mod.declare_func_in_func( callee, b );
@@ -1086,7 +1086,7 @@ TEST_CASE( "read stack parameters in a function that makes a call", "[jit][calls
 TEST_CASE( "call a host function with eight arguments", "[jit][calls]" )
 {
     Jit        j { host_builder( ) };
-    const auto callee = j.import( "h_eight", Type::i64, std::vector< Type >( 8, Type::i64 ) );
+    const auto callee = j.import( "h_eight", Type::i64, std::vector< ir::AbiParam >( 8, Type::i64 ) );
     const auto id     = j.define( "f", Type::i64, { Type::i64, Type::i64 },
                                   [ & ]( ir::IRBuilder& b, const Args& a )
                                   {
@@ -1122,7 +1122,7 @@ TEST_CASE( "call a host function with a narrow stack argument", "[jit][calls]" )
 TEST_CASE( "a jit function passes stack arguments to another jit function", "[jit][calls]" )
 {
     Jit        j { host_builder( ) };
-    const auto callee = j.define( "g", Type::i64, std::vector< Type >( 8, Type::i64 ),
+    const auto callee = j.define( "g", Type::i64, std::vector< ir::AbiParam >( 8, Type::i64 ),
                                   [ & ]( ir::IRBuilder& b, const Args& a ) { b.ret( b.isub( a[ 7 ], a[ 4 ] ) ); } );
     const auto id     = j.define( "f", Type::i64, { Type::i64, Type::i64 },
                                   [ & ]( ir::IRBuilder& b, const Args& a )

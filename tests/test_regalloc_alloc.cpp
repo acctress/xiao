@@ -354,15 +354,15 @@ namespace {
 
     ir::IRFunction &make_fn(ir::IRModule &m, const codegen::CallConv cc, const bool colocated, const Body &body) {
         const Type ps[] = {Type::i64, Type::i64};
-        auto &fn = *m.get(m.declare("f", Type::i64, std::span<const Type>{ps}, cc));
+        auto &fn = *m.get(m.declare("f", Type::i64, std::vector<ir::AbiParam>{std::begin(ps), std::end(ps)}, cc));
         {
             ir::IRBuilder b{fn};
             b.switch_to_block(b.add_block(std::span<const Type>{ps}));
             const Type p4[] = {Type::i64, Type::i64, Type::i64, Type::i64};
             const Funcs f{
-                b.import_function({ir::extns::function, 0}, std::span<const Type>{ps}, Type::i64, cc, colocated),
-                b.import_function({ir::extns::function, 1}, std::span<const Type>{p4}, Type::i64, cc, colocated),
-                b.import_function({ir::extns::function, 2}, std::span<const Type>{}, Type::i64, cc, colocated),
+                b.import_function({ir::extns::function, 0}, std::vector<ir::AbiParam>{std::begin(ps), std::end(ps)}, Type::i64, cc, colocated),
+                b.import_function({ir::extns::function, 1}, std::vector<ir::AbiParam>{std::begin(p4), std::end(p4)}, Type::i64, cc, colocated),
+                b.import_function({ir::extns::function, 2}, std::span<const ir::AbiParam>{}, Type::i64, cc, colocated),
             };
             const Args a{b.param(0), b.param(1)};
             body(b, a, f);

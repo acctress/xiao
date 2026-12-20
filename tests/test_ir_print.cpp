@@ -12,7 +12,7 @@ namespace
                            const codegen::CallConv cc = codegen::host_call_conv( ) )
     {
         ir::IRModule m;
-        const auto   r = m.declare( "f", ret, std::span< const Type > { params }, cc );
+        const auto   r = m.declare( "f", ret, std::vector< ir::AbiParam > { params.begin( ), params.end( ) }, cc );
         {
             ir::IRBuilder b { *m.get( r ) };
             const auto    e = b.add_block( std::span< const Type > { params } );

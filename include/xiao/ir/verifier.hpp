@@ -26,6 +26,11 @@ namespace xiao::ir {
         void on_function(IRFunction &fn) {
             index_function(fn);
             verify_stack_slots(fn);
+            verify_abi_params(fn.sig.params, fn.sig.cc);
+
+            if (std::ranges::any_of(fn.sig.params, [](const AbiParam &p) { return p.purpose == ParamPurpose::sret; }) &&
+                fn.sig.ret != Type::unit)
+                errs.push_back({"a function with an sret parameter returns its result through it"});
 
             if (fn.blocks.empty()) return;
 
@@ -41,7 +46,7 @@ namespace xiao::ir {
 
             for (uint16_t i = 0; i < entry.params_count; ++i) {
                 const auto got = fn.values[fn.block_params[entry.params_offset + i].id].type;
-                if (const auto want = fn.sig.params[i]; got != want)
+                if (const auto want = fn.sig.params[i].ty; got != want)
                     errs.push_back({std::format("entry block param {} is {}, signature says {}", i, got, want)});
             }
         }
@@ -352,6 +357,22 @@ namespace xiao::ir {
                 errs.push_back({std::format("func_addr.{}: result must be ptr", ty)});
         }
 
+        void verify_abi_params(const std::span<const AbiParam> ps, const codegen::CallConv cc) {
+            for (auto i{0uz}; i < ps.size(); ++i) {
+                const auto &p = ps[i];
+                if (p.purpose == ParamPurpose::sret && (i != 0 || p.ty != Type::ptr))
+                    errs.push_back({"sret must be the first parameter and a ptr"});
+                if (p.purpose == ParamPurpose::byval &&
+                    (cc != codegen::CallConv::SystemV || p.ty != Type::ptr || p.size == 0 || p.size % 8 != 0))
+                    errs.push_back({"byval needs system_v and a size that is a multiple of 8"});
+            }
+        }
+
+        void verify_variadic_arg(const Type ty) {
+            if (ty != Type::i32 && ty != Type::i64 && ty != Type::ptr && ty != Type::f64)
+                errs.push_back({std::format("variadic argument of type {} must be promoted", ty)});
+        }
+
         void verify_call_indirect(const IRFunction &fn, const IRInst &inst) {
             if (inst.imm >= fn.signatures.size()) {
                 errs.push_back({
@@ -362,7 +383,7 @@ namespace xiao::ir {
 
             const auto &sig = fn.signatures[inst.imm];
 
-            if (inst.ops_count != sig.params_count + 1) {
+            if (sig.variadic ? inst.ops_count < sig.params_count + 1 : inst.ops_count != sig.params_count + 1) {
                 errs.push_back(
                     {
                         std::format("call_indirect sig{}: {} args, expected {}", inst.imm, inst.ops_count - 1,
@@ -376,11 +397,16 @@ namespace xiao::ir {
 
             for (uint16_t i = 0; i < sig.params_count; ++i) {
                 const auto got = operand_type(fn, inst, static_cast<uint16_t>(i + 1));
-                if (const auto want = fn.ext_param_types[sig.params_offset + i]; got != want)
+                if (const auto want = fn.ext_param_types[sig.params_offset + i].ty; got != want)
                     errs.push_back({
                         std::format("call_indirect sig{}: arg {} is {}, expected {}", inst.imm, i, got, want)
                     });
             }
+
+            for (auto i = sig.params_count + 1; i < inst.ops_count; ++i)
+                verify_variadic_arg(operand_type(fn, inst, static_cast<uint16_t>(i)));
+
+            verify_abi_params(fn.ext_param_types.subspan(sig.params_offset, sig.params_count), sig.cc);
         }
 
         void verify_stack_slots(const IRFunction &fn) {
@@ -460,18 +486,23 @@ namespace xiao::ir {
 
             const auto &ext = fn.ext_funcs[inst.imm];
 
-            if (inst.ops_count != ext.params_count) {
+            if (ext.variadic ? inst.ops_count < ext.params_count : inst.ops_count != ext.params_count) {
                 errs.push_back({
                     std::format("call fn{}: {} args, expected {}", inst.imm, inst.ops_count, ext.params_count)
                 });
                 return;
             }
 
-            for (uint16_t i = 0; i < inst.ops_count; ++i) {
+            for (uint16_t i = 0; i < ext.params_count; ++i) {
                 const auto got = fn.values[fn.operands[inst.ops_offset + i].id].type;
-                if (const auto want = fn.ext_param_types[ext.params_offset + i]; got != want)
+                if (const auto want = fn.ext_param_types[ext.params_offset + i].ty; got != want)
                     errs.push_back({std::format("call fn{}: arg {} is {}, expected {}", inst.imm, i, got, want)});
             }
+
+            for (uint16_t i = ext.params_count; i < inst.ops_count; ++i)
+                verify_variadic_arg(fn.values[fn.operands[inst.ops_offset + i].id].type);
+
+            verify_abi_params(fn.ext_param_types.subspan(ext.params_offset, ext.params_count), ext.cc);
         }
 
         void verify_branch(const IRFunction &fn, const IRBlock &block, const IRInst &term) {

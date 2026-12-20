@@ -19,7 +19,7 @@ namespace
     [[nodiscard]] Errs errors_of( const Type ret, const std::vector< Type >& params, Body&& body )
     {
         ir::IRModule irm;
-        auto&        fn = *irm.get( irm.declare( "f", ret, std::span< const Type > { params } ) );
+        auto&        fn = *irm.get( irm.declare( "f", ret, std::vector< ir::AbiParam > { params.begin( ), params.end( ) } ) );
         {
             ir::IRBuilder b { fn };
             body( b );
@@ -49,8 +49,8 @@ namespace
     template < typename Body >
     void build_unverified( Built& out, const Type ret, const std::vector< Type >& params, Body&& body )
     {
-        out.id         = out.jit.declare( "f", ret, params );
-        const auto ref = out.jit.irm.declare( "f", ret, std::span< const Type > { params } );
+        out.id         = out.jit.declare( "f", ret, { params.begin( ), params.end( ) } );
+        const auto ref = out.jit.irm.declare( "f", ret, std::vector< ir::AbiParam > { params.begin( ), params.end( ) } );
         out.fn         = out.jit.irm.get( ref );
 
         ir::IRBuilder b { *out.fn };

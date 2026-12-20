@@ -41,9 +41,17 @@ counts as a breaking change.
 - Float parameters, arguments and return values in Windows x64 and System V, including floats
   passed on the stack
 - `IRBuilder::value_type`
+- `ir::AbiParam`, a parameter type plus a `ParamPurpose`: `normal`, `sret` or `byval`
+- `sret` parameters. A function writes its result through the pointer and returns it in `rax`
+- `byval(N)` parameters on System V. The caller copies `N` bytes from the pointer onto the stack,
+  and the callee sees the address of that copy. `N` must be a multiple of 8
+- Calls to variadic functions, such as `printf`. Imports and signatures take a `variadic` flag.
+  Windows x64 copies float arguments to the matching integer register, and System V sets `al` to
+  the number of XMM registers used
 
 ### Changed
 
+- Signature parameters are `ir::AbiParam` instead of `ir::Type`. Lists of `Type` still convert
 - Headers now use `.hpp` and sources `.cpp`. Update includes, for example
   `<xiao/ir/builder.hh>` becomes `<xiao/ir/builder.hpp>`
 - Shifts of narrow values shift at the value's width and mask the count to `bits - 1`. A narrow

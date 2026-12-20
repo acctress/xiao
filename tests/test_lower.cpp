@@ -33,7 +33,7 @@ namespace {
         Lowered l;
         l.cc = cc;
         l.irm = std::make_unique<ir::IRModule>();
-        const auto r = l.irm->declare("f", ret, std::span<const Type>{params}, cc);
+        const auto r = l.irm->declare("f", ret, std::vector<ir::AbiParam>{params.begin(), params.end()}, cc);
         l.fn = l.irm->get(r);
         {
             ir::IRBuilder b{*l.fn};

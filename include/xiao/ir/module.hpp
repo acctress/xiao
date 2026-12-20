@@ -39,7 +39,7 @@ namespace xiao::ir
         IRModule( const IRModule& )             = delete;
         IRModule& operator= ( const IRModule& ) = delete;
 
-        [[nodiscard]] FunctionRef declare( const std::string_view name, const Type ret, const std::span< const Type > params = { },
+        [[nodiscard]] FunctionRef declare( const std::string_view name, const Type ret, const std::span< const AbiParam > params = { },
                                            const codegen::CallConv cc = codegen::host_call_conv( ) )
         {
             auto*      fn = m_arena.alloc< IRFunction >( );
@@ -51,7 +51,7 @@ namespace xiao::ir
             fn->sig.cc    = cc;
             if ( !params.empty( ) )
             {
-                fn->sig.params = m_arena.alloc_array_uninit< Type >( params.size( ) );
+                fn->sig.params = m_arena.alloc_array_uninit< AbiParam >( params.size( ) );
                 std::ranges::copy( params, fn->sig.params.begin( ) );
             }
             m_functions.push_back( fn );
@@ -59,7 +59,7 @@ namespace xiao::ir
         }
 
         [[nodiscard]] FunctionRef declare( const std::string_view name, const Type ret,
-                                           const std::initializer_list< const Type > params = { },
+                                           const std::initializer_list< const AbiParam > params = { },
                                            const codegen::CallConv                   cc     = codegen::host_call_conv( ) )
         { return declare( name, ret, std::span { params.begin( ), params.size( ) }, cc ); }
 
@@ -160,13 +160,13 @@ namespace xiao::ir
                     case IROp::call:
                     {
                         const auto& e = fn.ext_funcs[ in.imm ];
-                        return k < e.params_count ? std::optional { fn.ext_param_types[ e.params_offset + k ] } : std::nullopt;
+                        return k < e.params_count ? std::optional { fn.ext_param_types[ e.params_offset + k ].ty } : std::nullopt;
                     }
                     case IROp::call_indirect:
                     {
                         const auto& s = fn.signatures[ in.imm ];
                         if ( k == 0 || k > s.params_count ) return std::nullopt;
-                        return fn.ext_param_types[ s.params_offset + k - 1 ];
+                        return fn.ext_param_types[ s.params_offset + k - 1 ].ty;
                     }
                     case IROp::br:
                     case IROp::brif:
@@ -257,7 +257,8 @@ namespace xiao::ir
             for ( auto si { 0uz }; si < fn.signatures.size( ); ++si )
             {
                 const auto& s = fn.signatures[ si ];
-                std::format_to( out, "    sig{} = ({})", si, types( s.params_offset, s.params_count ) );
+                std::format_to( out, "    sig{} = ({}{})", si, types( s.params_offset, s.params_count ),
+                                s.variadic ? ( s.params_count ? ", ..." : "..." ) : "" );
                 if ( s.ret != Type::unit ) std::format_to( out, " -> {}", s.ret );
                 std::format_to( out, "{}\n", cc_suffix( s.cc ) );
             }

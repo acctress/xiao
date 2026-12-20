@@ -36,8 +36,8 @@ namespace
 
     XT_MS double ms_many( XT_MANY_PARAMS ) { XT_MANY_BODY }
 
-    const std::vector< Type > many_types { Type::f64, Type::i64, Type::f32, Type::f64, Type::i64, Type::f32,
-                                           Type::f64, Type::f64, Type::f64, Type::f64, Type::f64, Type::f32 };
+    const std::vector< ir::AbiParam > many_types { Type::f64, Type::i64, Type::f32, Type::f64, Type::i64, Type::f32,
+                                               Type::f64, Type::f64, Type::f64, Type::f64, Type::f64, Type::f32 };
 
     using SvMany = double ( XT_SYSV* )( double, int64_t, float, double, int64_t, float, double, double, double, double, double, float );
     using MsMany = double ( XT_MS* )( double, int64_t, float, double, int64_t, float, double, double, double, double, double, float );
@@ -255,7 +255,7 @@ TEST_CASE( "float abi windows to system v call with eight float arguments under 
     jit::JITBuilder builder { isa::lookup_host( ) };
     builder.symbol( "sv_eight", reinterpret_cast< const void* >( &sv_eight ) );
     Jit        j { std::move( builder ) };
-    const auto callee = j.import( "sv_eight", Type::f64, std::vector< Type >( 8, Type::f64 ), CallConv::SystemV );
+    const auto callee = j.import( "sv_eight", Type::f64, std::vector< ir::AbiParam >( 8, Type::f64 ), CallConv::SystemV );
     const auto id     = j.declare( "f", Type::f64, { Type::f64 }, module::Linkage::Export, CallConv::WindowsFastcall );
     constexpr int live = 40;
     j.build( id,

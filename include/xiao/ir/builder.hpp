@@ -51,38 +51,44 @@ namespace xiao::ir
         [[nodiscard]] BlockRef add_block( std::initializer_list< const Type > param_types )
         { return add_block( std::span { param_types.begin( ), param_types.size( ) } ); }
 
-        [[nodiscard]] FuncRef import_function( const ExternalName name, const std::span< const Type > params, const Type ret,
-                                               const codegen::CallConv cc, const bool colocated )
+        [[nodiscard]] FuncRef import_function( const ExternalName name, const std::span< const AbiParam > params, const Type ret,
+                                               const codegen::CallConv cc, const bool colocated, const bool variadic = false )
         {
             const auto id = static_cast< uint32_t >( m_ext_funcs.size( ) );
-            m_ext_funcs.push_back( ExtFunc { .name          = name,
-                                             .ret           = ret,
-                                             .params_offset = static_cast< uint32_t >( m_ext_param_types.size( ) ),
-                                             .params_count  = static_cast< uint16_t >( params.size( ) ),
-                                             .cc            = cc,
-                                             .colocated     = colocated } );
+            m_ext_funcs.push_back( ExtFunc {
+                .name          = name,
+                .ret           = ret,
+                .params_offset = static_cast< uint32_t >( m_ext_param_types.size( ) ),
+                .params_count  = static_cast< uint16_t >( params.size( ) ),
+                .cc            = cc,
+                .colocated     = colocated,
+                .variadic      = variadic,
+            } );
 
             m_ext_param_types.insert( m_ext_param_types.end( ), params.begin( ), params.end( ) );
             return FuncRef { id };
         }
 
-        [[nodiscard]] FuncRef import_function( const ExternalName name, const std::initializer_list< const Type > params, const Type ret,
-                                               const codegen::CallConv cc, const bool colocated )
-        { return import_function( name, std::span { params.begin( ), params.size( ) }, ret, cc, colocated ); }
+        [[nodiscard]] FuncRef import_function( const ExternalName name, const std::initializer_list< const AbiParam > params,
+                                               const Type ret, const codegen::CallConv cc, const bool colocated,
+                                               const bool variadic = false )
+        { return import_function( name, std::span { params.begin( ), params.size( ) }, ret, cc, colocated, variadic ); }
 
-        [[nodiscard]] SigRef import_signature( const std::span< const Type > params, const Type ret, const codegen::CallConv cc )
+        [[nodiscard]] SigRef import_signature( const std::span< const AbiParam > params, const Type ret, const codegen::CallConv cc,
+                                               const bool variadic = false )
         {
             m_signatures.push_back( ExtSig { .ret           = ret,
                                              .params_offset = static_cast< uint32_t >( m_ext_param_types.size( ) ),
                                              .params_count  = static_cast< uint16_t >( params.size( ) ),
-                                             .cc            = cc } );
+                                             .cc            = cc,
+                                             .variadic      = variadic } );
             m_ext_param_types.insert( m_ext_param_types.end( ), params.begin( ), params.end( ) );
             return SigRef { static_cast< uint32_t >( m_signatures.size( ) - 1 ) };
         }
 
-        [[nodiscard]] SigRef import_signature( const std::initializer_list< const Type > params, const Type ret,
-                                               const codegen::CallConv cc )
-        { return import_signature( std::span { params.begin( ), params.size( ) }, ret, cc ); }
+        [[nodiscard]] SigRef import_signature( const std::initializer_list< const AbiParam > params, const Type ret,
+                                               const codegen::CallConv cc, const bool variadic = false )
+        { return import_signature( std::span { params.begin( ), params.size( ) }, ret, cc, variadic ); }
 
         [[nodiscard]] ValueRef func_addr( const Type ty, const FuncRef func )
         { return emit( IROp::func_addr, ty, { }, func.id ); }
@@ -425,7 +431,7 @@ namespace xiao::ir
             m_fn.values          = copy_to_arena< Value >( arena, m_values );
             m_fn.block_params    = copy_to_arena< ValueRef >( arena, params );
             m_fn.ext_funcs       = copy_to_arena< ExtFunc >( arena, m_ext_funcs );
-            m_fn.ext_param_types = copy_to_arena< Type >( arena, m_ext_param_types );
+            m_fn.ext_param_types = copy_to_arena< AbiParam >( arena, m_ext_param_types );
             m_fn.global_values   = copy_to_arena< GlobalValueData >( arena, m_global_values );
             m_fn.signatures      = copy_to_arena< ExtSig >( arena, m_signatures );
             m_fn.stack_slots     = copy_to_arena< StackSlotData >( arena, m_stack_slots );
@@ -435,22 +441,22 @@ namespace xiao::ir
         IRFunction& m_fn;
         BlockRef    m_cur { };
 
-        std::vector< IRBlock >                         m_blocks;
-        std::vector< IRInst >                          m_insts;
-        std::vector< ValueRef >                        m_operands;
-        std::vector< BlockRef >                        m_succs;
-        std::vector< Value >                           m_values;
-        support::ListPool< ValueRef >                  m_value_lists;
-        std::vector< support::EntityList< ValueRef > > m_params;
+        std::vector< IRBlock >                                          m_blocks;
+        std::vector< IRInst >                                           m_insts;
+        std::vector< ValueRef >                                         m_operands;
+        std::vector< BlockRef >                                         m_succs;
+        std::vector< Value >                                            m_values;
+        support::ListPool< ValueRef >                                   m_value_lists;
+        std::vector< support::EntityList< ValueRef > >                  m_params;
         std::vector< std::array< support::EntityList< ValueRef >, 2 > > m_edge_args;
-        std::vector< ValueRef >                        m_alias;
-        std::vector< uint32_t >                        m_block_inst_starts;
-        std::vector< uint32_t >                        m_block_inst_ends;
-        std::vector< ExtFunc >                         m_ext_funcs;
-        std::vector< Type >                            m_ext_param_types;
-        std::vector< GlobalValueData >                 m_global_values;
-        std::vector< ExtSig >                          m_signatures;
-        std::vector< StackSlotData >                   m_stack_slots;
+        std::vector< ValueRef >                                         m_alias;
+        std::vector< uint32_t >                                         m_block_inst_starts;
+        std::vector< uint32_t >                                         m_block_inst_ends;
+        std::vector< ExtFunc >                                          m_ext_funcs;
+        std::vector< AbiParam >                                         m_ext_param_types;
+        std::vector< GlobalValueData >                                  m_global_values;
+        std::vector< ExtSig >                                           m_signatures;
+        std::vector< StackSlotData >                                    m_stack_slots;
 
         [[nodiscard]] ValueRef push_value( const Type ty, const InstRef inst )
         {

@@ -27,7 +27,7 @@ namespace
     [[nodiscard]] std::unique_ptr< Built > build( const Type ret, const std::vector< Type >& params, Body&& body )
     {
         auto out = std::make_unique< Built >( );
-        out->ref = out->irm.declare( "f", ret, std::span< const Type > { params } );
+        out->ref = out->irm.declare( "f", ret, std::vector< ir::AbiParam > { params.begin( ), params.end( ) } );
         ir::IRBuilder b { out->fn( ) };
         body( b );
         b.finalise( );
@@ -185,7 +185,7 @@ TEST_CASE( "builder result types follow each opcode's rule", "[ir][builder]" )
                                                            [ & ]( ir::IRBuilder& b )
                                                            {
                         const auto f = b.import_function( { ir::extns::function, 0 }, { Type::i64 }, Type::i32, cc, false );
-                        const auto s = b.import_signature( std::span< const Type > { }, Type::i16, cc );
+                        const auto s = b.import_signature( std::span< const ir::AbiParam > { }, Type::i16, cc );
                         const auto g = b.create_global_value( {
                                                                    .name = { ir::extns::data, 0 }
                         } );
@@ -608,8 +608,8 @@ TEST_CASE( "builder import_function records imports and shared parameter pool", 
                         f0 = b.import_function( { ir::extns::function, 3 }, { Type::i64, Type::i32 }, Type::i64, codegen::CallConv::SystemV,
                                                                       true );
                         s0 = b.import_signature( { Type::ptr }, Type::i32, codegen::CallConv::WindowsFastcall );
-                        f1 = b.import_function( { ir::extns::function, 9 }, std::span< const Type > { }, Type::unit, cc, false );
-                        f2 = b.import_function( { ir::extns::data, 1 }, std::span< const Type > { span_params }, Type::ptr, cc, true );
+                        f1 = b.import_function( { ir::extns::function, 9 }, std::span< const ir::AbiParam > { }, Type::unit, cc, false );
+                        f2 = b.import_function( { ir::extns::data, 1 }, std::vector< ir::AbiParam > { span_params.begin( ), span_params.end( ) }, Type::ptr, cc, true );
                         b.switch_to_block( b.add_block( { } ) );
                         b.ret( );
                     } );
@@ -662,7 +662,7 @@ TEST_CASE( "builder import_signature accepts a span", "[ir][builder]" )
     auto                      m  = build( Type::unit, { },
                                           [ & ]( ir::IRBuilder& b )
                                           {
-                        CHECK( b.import_signature( std::span< const Type > { params }, Type::i64, cc ).id == 0 );
+                        CHECK( b.import_signature( std::vector< ir::AbiParam > { params.begin( ), params.end( ) }, Type::i64, cc ).id == 0 );
                         CHECK( b.import_signature( { }, Type::unit, cc ).id == 1 );
                         b.switch_to_block( b.add_block( { } ) );
                         b.ret( );
@@ -682,7 +682,7 @@ TEST_CASE( "builder call records callee index, arguments and result", "[ir][buil
                          [ & ]( ir::IRBuilder& b )
                          {
                         const auto f = b.import_function( { ir::extns::function, 0 }, { Type::i64, Type::ptr }, Type::i64, cc, true );
-                        const auto g = b.import_function( { ir::extns::function, 1 }, std::span< const Type > { }, Type::unit, cc, false );
+                        const auto g = b.import_function( { ir::extns::function, 1 }, std::span< const ir::AbiParam > { }, Type::unit, cc, false );
                         b.switch_to_block( b.add_block( { Type::i64, Type::ptr } ) );
                         r0 = b.call( f, Args { b.param( 0 ), b.param( 1 ) } );
                         r1 = b.call( g, { } );
@@ -828,7 +828,7 @@ TEST_CASE( "builder finalise with no blocks leaves every pool empty", "[ir][buil
 TEST_CASE( "builder finalise copies pools into the module arena", "[ir][builder]" )
 {
     ir::IRModule irm;
-    const auto   ref    = irm.declare( "f", Type::i64, std::span< const Type > { } );
+    const auto   ref    = irm.declare( "f", Type::i64, std::span< const ir::AbiParam > { } );
     auto&        fn     = *irm.get( ref );
     const auto   before = irm.arena( ).bytes_used( );
     {
@@ -870,7 +870,7 @@ TEST_CASE( "module declare assigns sequential refs and records the signature", "
 {
     ir::IRModule irm;
     const auto   a = irm.declare( "alpha", Type::i64, { Type::i64, Type::ptr } );
-    const auto   b = irm.declare( "beta", Type::unit, std::span< const Type > { } );
+    const auto   b = irm.declare( "beta", Type::unit, std::span< const ir::AbiParam > { } );
     const auto   c = irm.declare( "gamma", Type::i32, { Type::i8 }, codegen::CallConv::SystemV );
 
     CHECK( a.id == 0 );
@@ -899,7 +899,7 @@ TEST_CASE( "module declare with a span copies the parameter types", "[ir][module
 {
     ir::IRModule        irm;
     std::vector< Type > params { Type::i8, Type::i16, Type::i32 };
-    const auto          ref = irm.declare( "f", Type::i8, std::span< const Type > { params }, codegen::CallConv::WindowsFastcall );
+    const auto          ref = irm.declare( "f", Type::i8, std::vector< ir::AbiParam > { params.begin( ), params.end( ) }, codegen::CallConv::WindowsFastcall );
     params[ 0 ]             = Type::ptr;
     params.clear( );
     const auto* fn = irm.get( ref );
@@ -912,7 +912,7 @@ TEST_CASE( "module declare with a span copies the parameter types", "[ir][module
 TEST_CASE( "module functions lists declarations in order", "[ir][module]" )
 {
     ir::IRModule irm;
-    for ( int i { 0 }; i < 10; ++i ) ( void ) irm.declare( "fn" + std::to_string( i ), Type::i64, std::span< const Type > { } );
+    for ( int i { 0 }; i < 10; ++i ) ( void ) irm.declare( "fn" + std::to_string( i ), Type::i64, std::span< const ir::AbiParam > { } );
     const auto fns = irm.functions( );
     REQUIRE( fns.size( ) == 10 );
     for ( uint32_t i { 0 }; i < 10; ++i )
@@ -928,8 +928,8 @@ TEST_CASE( "module functions lists declarations in order", "[ir][module]" )
 TEST_CASE( "module declaring the same name twice shares the interned name", "[ir][module]" )
 {
     ir::IRModule irm;
-    const auto   a = irm.declare( "dup", Type::i64, std::span< const Type > { } );
-    const auto   b = irm.declare( "dup", Type::i32, std::span< const Type > { } );
+    const auto   a = irm.declare( "dup", Type::i64, std::span< const ir::AbiParam > { } );
+    const auto   b = irm.declare( "dup", Type::i32, std::span< const ir::AbiParam > { } );
     CHECK( a.id != b.id );
     CHECK( irm.get( a )->name.id == irm.get( b )->name.id );
     CHECK( irm.get( a )->sig.ret == Type::i64 );
@@ -1006,7 +1006,7 @@ TEST_CASE( "module move keeps functions and names", "[ir][module]" )
 TEST_CASE( "module move keeps each function pointing at the module's arena", "[ir][module]" )
 {
     ir::IRModule a;
-    const auto   ref = a.declare( "f", Type::i64, std::span< const Type > { } );
+    const auto   ref = a.declare( "f", Type::i64, std::span< const ir::AbiParam > { } );
     ir::IRModule b { std::move( a ) };
     CHECK( b.get( ref )->arena == &b.arena( ) );
 }
@@ -1014,7 +1014,7 @@ TEST_CASE( "module move keeps each function pointing at the module's arena", "[i
 TEST_CASE( "module move assignment keeps each function pointing at the module's arena", "[ir][module]" )
 {
     ir::IRModule a;
-    const auto   ref = a.declare( "f", Type::i64, std::span< const Type > { } );
+    const auto   ref = a.declare( "f", Type::i64, std::span< const ir::AbiParam > { } );
     ir::IRModule b;
     b              = std::move( a );
     const auto* fn = b.get( ref );

@@ -111,7 +111,7 @@ namespace
     }
 
     template < typename F, typename Body >
-    Compiled< F > compile_with( const codegen::Flags& flags, const Type ret, const std::vector< Type >& params, Body&& body )
+    Compiled< F > compile_with( const codegen::Flags& flags, const Type ret, const std::vector< ir::AbiParam >& params, Body&& body )
     {
         Compiled< F > c;
         c.jit         = std::make_unique< Jit >( jit::JITBuilder { isa::lookup_host( flags ) } );

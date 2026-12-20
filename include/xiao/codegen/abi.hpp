@@ -11,12 +11,17 @@
 
 namespace xiao::codegen
 {
+    struct StackStruct
+    {
+        int32_t  offset { };
+        uint32_t size { };
+    };
 
     //! @brief A single solved argument or return location
     struct ArgLoc
     {
-        std::variant< PReg, int32_t > slot;
-        ir::Type                      ty;
+        std::variant< PReg, int32_t, StackStruct > slot;
+        ir::Type                                   ty;
 
         [[nodiscard]] bool is_reg( ) const noexcept
         { return std::holds_alternative< PReg >( slot ); }
@@ -29,6 +34,12 @@ namespace xiao::codegen
 
         [[nodiscard]] int32_t stack_offset( ) const noexcept
         { return std::get< int32_t >( slot ); }
+
+        [[nodiscard]] bool is_struct( ) const noexcept
+        { return std::holds_alternative< StackStruct >( slot ); }
+
+        [[nodiscard]] StackStruct stack_struct( ) const noexcept
+        { return std::get< StackStruct >( slot ); }
     };
 
     //! @brief Resolved ABI assignment for one function signature
@@ -45,7 +56,8 @@ namespace xiao::codegen
     {
         virtual ~ABISpec( ) = default;
 
-        [[nodiscard]] virtual ABISig compute( CallConv cc, std::span< const ir::Type > params, std::span< const ir::Type > rets ) const = 0;
+        [[nodiscard]] virtual ABISig compute( CallConv cc, std::span< const ir::AbiParam > params, std::span< const ir::Type > rets ) const
+            = 0;
     };
 
 } // namespace xiao::codegen
