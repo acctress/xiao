@@ -22,6 +22,7 @@ namespace xiao::codegen
             uint32_t offset { };
             uint32_t label { };
             LabelUse kind;
+            int32_t addend { };
         };
 
         //! @param initial_capacity The pre allocated byte capacity
@@ -95,11 +96,11 @@ namespace xiao::codegen
         { m_label_offsets[ label ] = current_offset( ); }
 
         //! @brief Emit four zero bytes and push the fixup
-        void emit_label_ref( const uint32_t label, const LabelUse kind ) noexcept
+        void emit_label_ref( const uint32_t label, const LabelUse kind, const int32_t addend = 0 ) noexcept
         {
             const auto off = static_cast< uint32_t >( current_offset( ) );
             emit_u32( 0 );
-            m_fixups.push_back( { off, label, kind } );
+            m_fixups.push_back( { off, label, kind, addend } );
         }
 
         //! @brief Record a relocation for the field that starts at the current offset
@@ -117,12 +118,12 @@ namespace xiao::codegen
 
         void resolve_labels( )
         {
-            for ( const auto& [ offset, label, kind ] : m_fixups )
+            for ( const auto& [ offset, label, kind, addend ] : m_fixups )
             {
                 assert( m_label_offsets[ label ] != ~0u && "xiao::codegen::MachBuffer: unbound label at resolve time" );
 
                 const auto target = m_label_offsets[ label ];
-                const auto enc    = LabelUse::encode( kind, offset, target );
+                const auto enc    = LabelUse::encode( kind, offset, target, addend );
                 patch_i32( offset, enc );
             }
 

@@ -12104,9 +12104,10 @@ namespace xiao::x86_64::inst
         CvtU64ToFloat,
         CvtFloatToSint,
         CvtFloatToU64,
+        JmpTable,
     };
 
-    inline constexpr std::size_t kind_count = 490;
+    inline constexpr std::size_t kind_count = 491;
 
     template < typename T >
     struct kind_of;
@@ -12601,6 +12602,7 @@ namespace xiao::x86_64::inst
     template <> struct kind_of< CvtU64ToFloat > { static constexpr Kind value = Kind::CvtU64ToFloat; };
     template <> struct kind_of< CvtFloatToSint > { static constexpr Kind value = Kind::CvtFloatToSint; };
     template <> struct kind_of< CvtFloatToU64 > { static constexpr Kind value = Kind::CvtFloatToU64; };
+    template <> struct kind_of< JmpTable > { static constexpr Kind value = Kind::JmpTable; };
 
     template < typename T >
     concept member = requires { kind_of< std::remove_cvref_t< T > >::value; };
@@ -13099,7 +13101,8 @@ namespace xiao::x86_64::inst
         XmmMinMax,
         CvtU64ToFloat,
         CvtFloatToSint,
-        CvtFloatToU64
+        CvtFloatToU64,
+        JmpTable
     >;
 
     class MInst
@@ -13600,6 +13603,7 @@ namespace xiao::x86_64::inst
                 case Kind::CvtU64ToFloat: return std::forward< F >( f )( self.template get< CvtU64ToFloat >( ) );
                 case Kind::CvtFloatToSint: return std::forward< F >( f )( self.template get< CvtFloatToSint >( ) );
                 case Kind::CvtFloatToU64: return std::forward< F >( f )( self.template get< CvtFloatToU64 >( ) );
+                case Kind::JmpTable: return std::forward< F >( f )( self.template get< JmpTable >( ) );
             }
             std::unreachable( );
         }
@@ -14156,7 +14160,8 @@ namespace xiao::x86_64::inst
             alignof( XmmMinMax ),
             alignof( CvtU64ToFloat ),
             alignof( CvtFloatToSint ),
-            alignof( CvtFloatToU64 )
+            alignof( CvtFloatToU64 ),
+            alignof( JmpTable )
         } );
 
         static constexpr std::size_t storage_size = std::max( {
@@ -14649,7 +14654,8 @@ namespace xiao::x86_64::inst
             sizeof( XmmMinMax ),
             sizeof( CvtU64ToFloat ),
             sizeof( CvtFloatToSint ),
-            sizeof( CvtFloatToU64 )
+            sizeof( CvtFloatToU64 ),
+            sizeof( JmpTable )
         } );
 
         template < typename T >

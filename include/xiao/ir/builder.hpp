@@ -141,6 +141,7 @@ namespace xiao::ir
         void append_branch_arg( const BlockRef pred, const BlockRef target, const ValueRef value )
         {
             const auto& blk = m_blocks[ pred.id ];
+            assert( blk.succs_count <= 2 && "[IRBuilder::append_branch_arg] br_table targets take no arguments" );
             for ( uint32_t k = 0; k < blk.succs_count; ++k )
                 if ( m_succs[ blk.succs_offset + k ] == target ) m_value_lists.push( m_edge_args[ pred.id ][ k ], value );
         }
@@ -339,6 +340,20 @@ namespace xiao::ir
 
         void br( const BlockRef target, const std::span< const ValueRef > args = { } )
         { emit_terminator( IROp::br, target, { }, ValueRef { ~0u }, args, { } ); }
+
+        void br_table( const ValueRef idx, const BlockRef def_block, const std::span< const BlockRef > targets )
+        {
+            auto& block        = m_blocks[ m_cur.id ];
+            block.succs_offset = static_cast< uint32_t >( m_succs.size( ) );
+
+            m_succs.insert( m_succs.end( ), targets.begin( ), targets.end( ) );
+            m_succs.push_back( def_block );
+
+            block.succs_count = static_cast< uint32_t >( targets.size( ) + 1 );
+
+            emit( IROp::br_table, Type::unit, std::span { &idx, 1 } );
+            m_block_inst_ends[ m_cur.id ] = static_cast< uint32_t >( m_insts.size( ) );
+        }
 
         void brif( const ValueRef cond, const BlockRef then_block, const std::span< const ValueRef > then_args, const BlockRef else_block,
                    const std::span< const ValueRef > else_args )

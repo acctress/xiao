@@ -497,4 +497,44 @@ namespace xiao::x86_64::inst {
 
         [[nodiscard]] std::string to_string() const { return std::format("# keep-alive {}", fmt_gpr(reg, 64)); }
     };
+
+    struct JmpTable
+    {
+        Reg index {};
+        Reg tmp {};
+        std::vector<BlockId> targets {};
+
+        void visit(this auto& self, auto& v)
+        {
+            v.usedef(self.index);
+            v.early_def(self.tmp);
+        }
+
+        void emit(MachBuffer<LabelUse>& buf) const
+        {
+            const auto table = buf.new_label(  );
+            const auto t = x86_64::detail::preg_of( tmp );
+
+            emit_rex( buf, true, t, PReg::invalid( ) );
+            buf.emit_u8( 0x8D );
+            buf.emit_u8( modrm( 0b00, t.hw( ), 0b101 ) );
+            buf.emit_label_ref( table, LabelUse { LabelUse::Kind::JmpRel32 } );
+
+            emit_rm( buf, Opcode { .rex_w = true, .bytes = { 0x63 }, .len = 1 }, index.as_preg( ),
+                     GprMem { AddressMode { .base = tmp, .index = index, .scale = 2 } }, false );
+            detail::gpr_rm( buf, true, 0x01, index, tmp );
+            emit_rm_digit( buf, Opcode { .bytes = { 0xFF }, .len = 1 }, 4, GprMem { tmp }, false );
+
+            buf.bind_label( table );
+            for ( auto i = 0uz; i < targets.size( ); ++i )
+                buf.emit_label_ref( targets[ i ].id, LabelUse { LabelUse::Kind::PCRel32 }, static_cast< int32_t >( 4 * i ) );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            std::string tbl;
+            for ( auto i = 0uz; i < targets.size( ); ++i ) tbl += std::format( "{}.L{}", i ? ", " : "", targets[ i ].id );
+            return std::format( "jmp_table {}, {}, [{}]", fmt_gpr( index, 64 ), fmt_gpr( tmp, 64 ), tbl );
+        }
+    };
 } // namespace xiao::x86_64::inst

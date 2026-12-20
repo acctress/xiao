@@ -371,6 +371,14 @@ namespace xiao::ir
                                             target( fn.succs[ b.succs_offset + 1 ].id, else_args ) );
                             break;
                         }
+                        case IROp::br_table:
+                        {
+                            const auto succs = fn.succs.subspan( b.succs_offset, b.succs_count );
+                            std::string tbl;
+                            for ( auto k { 0uz }; k + 1 < succs.size( ); ++k ) tbl += std::format( "{}block{}", k ? ", " : "", succs[ k ].id );
+                            std::format_to( out, "br_table {}, block{}, [{}]\n", a( 0 ), succs.back( ).id, tbl );
+                            break;
+                        }
                         case IROp::ret:
                             if ( in.ops_count > 0 ) std::format_to( out, "return {}\n", a( 0 ) );
                             else

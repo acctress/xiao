@@ -65,6 +65,7 @@ namespace xiao::ir {
             }
 
             if (l.op == IROp::br || l.op == IROp::brif) verify_branch(fn, block, l);
+            if (l.op == IROp::br_table) verify_br_table(fn, block, l);
         }
 
         void on_inst(IRFunction &fn, IRBlock &block, IRInst &inst) {
@@ -185,7 +186,7 @@ namespace xiao::ir {
         }
 
         [[nodiscard]] static bool is_terminator(const IROp op) noexcept {
-            return op == IROp::ret || op == IROp::br || op == IROp::brif || op == IROp::trap;
+            return op == IROp::ret || op == IROp::br || op == IROp::brif || op == IROp::br_table || op == IROp::trap;
         }
 
         [[nodiscard]] bool expect_operands(const IRInst &inst, const uint16_t n) {
@@ -505,6 +506,36 @@ namespace xiao::ir {
             verify_abi_params(fn.ext_param_types.subspan(ext.params_offset, ext.params_count), ext.cc);
         }
 
+        void verify_br_table(const IRFunction &fn, const IRBlock &block, const IRInst &term) {
+            if (term.ops_count != 1) {
+                errs.push_back({std::format("br_table: {} operands, expected 1 index", term.ops_count)});
+                return;
+            }
+
+            if (const auto ty = operand_type(fn, term, 0); !is_int(ty))
+                errs.push_back({std::format("br_table: index is {}, expected an integer", ty)});
+
+            if (block.succs_count == 0) {
+                errs.push_back({"br_table: no default block"});
+                return;
+            }
+
+            for (uint32_t s = 0; s < block.succs_count; ++s) {
+                const auto [id] = fn.succs[block.succs_offset + s];
+                if (id >= fn.blocks.size()) {
+                    errs.push_back({
+                        std::format("br_table to b{}, but the function has {} blocks", id, fn.blocks.size())
+                    });
+                    return;
+                }
+                if (id == 0) errs.push_back({"br_table to the entry block b0"});
+                if (fn.blocks[id].params_count != 0)
+                    errs.push_back({
+                        std::format("br_table: target block{} has parameters; branch through a block without them", id)
+                    });
+            }
+        }
+
         void verify_branch(const IRFunction &fn, const IRBlock &block, const IRInst &term) {
             const bool is_br = term.op == IROp::br;
             const auto name = is_br ? std::string_view{"br"} : std::string_view{"brif"};
@@ -515,7 +546,7 @@ namespace xiao::ir {
             }
 
             std::size_t want_ops = is_br ? 0 : 1;
-            for (uint8_t s = 0; s < block.succs_count; ++s) {
+            for (uint32_t s = 0; s < block.succs_count; ++s) {
                 const auto [id] = fn.succs[block.succs_offset + s];
                 if (id >= fn.blocks.size()) {
                     errs.push_back({

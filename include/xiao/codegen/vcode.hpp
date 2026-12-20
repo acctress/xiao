@@ -27,7 +27,7 @@ namespace xiao::codegen
         uint32_t insts_offset { };
         uint32_t insts_count { };
         uint32_t succs_offset { };
-        uint8_t  succs_count { };
+        uint32_t  succs_count { };
         uint32_t params_offset { };
         uint16_t params_count { };
     };
@@ -72,7 +72,7 @@ namespace xiao::codegen
         {
             auto& b       = m_blocks[ m_cur.id ];
             b.insts_count = static_cast< uint32_t >( m_insts.size( ) - b.insts_offset );
-            b.succs_count = static_cast< uint8_t >( succs.size( ) );
+            b.succs_count = static_cast< uint32_t >( succs.size( ) );
 
             for ( const auto s : succs ) m_succs.push_back( s );
             for ( const auto vr : branch_args ) m_branch_block_args.push_back( vr );

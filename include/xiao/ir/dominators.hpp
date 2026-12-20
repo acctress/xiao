@@ -30,12 +30,12 @@ namespace xiao::ir
 
             std::vector< std::vector< uint32_t > > preds( n );
             for ( uint32_t b { }; b < n; ++b )
-                for ( uint8_t k { }; k < fn.blocks[ b ].succs_count; ++k )
+                for ( uint32_t k { }; k < fn.blocks[ b ].succs_count; ++k )
                     if ( const auto s = succ( fn.blocks[ b ], k ); s < n ) preds[ s ].push_back( b );
 
             std::vector< uint32_t >                       po; //! post order
             std::vector< bool >                           seen( n );
-            std::vector< std::pair< uint32_t, uint8_t > > stack {
+            std::vector< std::pair< uint32_t, uint32_t > > stack {
                 { 0, 0 }
             };
 

@@ -5,6 +5,7 @@
 
 #include <cassert>
 #include <cstdint>
+#include <map>
 #include <span>
 #include <utility>
 #include <vector>
@@ -62,6 +63,35 @@ namespace xiao::frontend
             m_ir.brif( cond, then_b, then_args, else_b, else_args );
             declare_pred( then_b );
             if ( else_b != then_b ) declare_pred( else_b );
+        }
+
+        void br_table( const ir::ValueRef index, const ir::BlockRef default_block, const std::span< const ir::BlockRef > targets )
+        {
+            std::map< uint32_t, ir::BlockRef > via;
+            const auto                         trampoline = [ & ]( const ir::BlockRef t )
+            {
+                auto [ it, fresh ] = via.try_emplace( t.id );
+                if ( fresh )
+                {
+                    it->second = add_block( );
+                    declare_pred( it->second );
+                }
+                return it->second;
+            };
+
+            std::vector< ir::BlockRef > table;
+            table.reserve( targets.size( ) );
+            for ( const auto t : targets ) table.push_back( trampoline( t ) );
+            const auto dflt = trampoline( default_block );
+
+            m_ir.br_table( index, dflt, table );
+
+            for ( const auto& [ id, tramp ] : via )
+            {
+                switch_to_block( tramp );
+                seal_block( tramp );
+                br( ir::BlockRef { id } );
+            }
         }
 
         void seal_block( const ir::BlockRef b )

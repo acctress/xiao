@@ -77,6 +77,7 @@ namespace xiao::ir
         fcvt_to_uint_sat,
         fpromote,
         fdemote,
+        br_table,
     };
 
     enum class TrapCode : uint16_t
@@ -231,6 +232,7 @@ struct std::formatter< xiao::ir::IROp >
             case fcvt_to_uint_sat: return std::format_to( ctx.out( ), "fcvt_to_uint_sat" );
             case fpromote: return std::format_to( ctx.out( ), "fpromote" );
             case fdemote: return std::format_to( ctx.out( ), "fdemote" );
+            case br_table: return std::format_to( ctx.out( ), "br_table" );
         }
         return ctx.out( );
     }

@@ -15,16 +15,18 @@ namespace xiao::x86_64
     {
         enum class Kind : uint8_t
         {
-            JmpRel32
+            JmpRel32,
+            PCRel32
         } kind;
 
         explicit constexpr LabelUse( const Kind k ) : kind { k } { }
 
-        [[nodiscard]] static int32_t encode( const LabelUse use, const uint32_t from, const uint32_t to )
+        [[nodiscard]] static int32_t encode( const LabelUse use, const uint32_t from, const uint32_t to, const int32_t addend = 0 )
         {
             switch ( use.kind )
             {
                 case Kind::JmpRel32: return static_cast< int32_t >( to ) - static_cast< int32_t >( from + 4 );
+                case Kind::PCRel32: return static_cast<int32_t>(to) - static_cast<int32_t>(from) + addend;
             }
 
             std::unreachable( );

@@ -291,8 +291,45 @@ TEST_CASE( "x86 label use encodes rel32 from the end of the field", "[machbuffer
     CHECK( LabelUse::encode( rel32, 1000000, 0 ) == -1000004 );
 }
 
+TEST_CASE( "x86 table label use encodes the target relative to the table start", "[machbuffer][labels][x86]" )
+{
+    constexpr LabelUse pc { LabelUse::Kind::PCRel32 };
+    CHECK( LabelUse::encode( pc, 40, 100 ) == 60 );
+    CHECK( LabelUse::encode( pc, 48, 100, 8 ) == 60 );
+    CHECK( LabelUse::encode( pc, 48, 10, 8 ) == -30 );
+    CHECK( LabelUse::encode( rel32, 0, 4, 8 ) == 0 );
+}
+
 TEST_CASE( "x86 label use satisfies the label use concept", "[machbuffer][x86]" )
 {
     STATIC_CHECK( codegen::LabelUseC< LabelUse > );
     CHECK( rel32.kind == LabelUse::Kind::JmpRel32 );
+}
+
+TEST_CASE( "x86 jmp_table emits lea, movsxd, add, jmp and table-relative entries", "[machbuffer][labels][x86]" )
+{
+    Buffer     buf;
+    const auto l0 = buf.new_label( );
+    const auto l1 = buf.new_label( );
+
+    x86_64::inst::JmpTable {
+        .index   = codegen::Reg::from_preg( x86_64::RCX ),
+        .tmp     = codegen::Reg::from_preg( x86_64::RAX ),
+        .targets = { codegen::BlockId { l1 }, codegen::BlockId { l0 }, codegen::BlockId { l1 } }
+    }.emit( buf );
+
+    buf.bind_label( l0 );
+    for ( int i { 0 }; i < 4; ++i ) buf.emit_u8( 0x90 );
+    buf.bind_label( l1 );
+    buf.resolve_labels( );
+
+    const auto b = bytes_of( buf );
+    REQUIRE( b.size( ) == 32 );
+    CHECK( std::vector< uint8_t > { b.begin( ), b.begin( ) + 3 } == std::vector< uint8_t > { 0x48, 0x8D, 0x05 } );
+    CHECK( read_i32( b, 3 ) == 9 );
+    CHECK( std::vector< uint8_t > { b.begin( ) + 7, b.begin( ) + 16 }
+           == std::vector< uint8_t > { 0x48, 0x63, 0x0C, 0x88, 0x48, 0x01, 0xC8, 0xFF, 0xE0 } );
+    CHECK( read_i32( b, 16 ) == 32 - 16 );
+    CHECK( read_i32( b, 20 ) == 28 - 16 );
+    CHECK( read_i32( b, 24 ) == 32 - 16 );
 }

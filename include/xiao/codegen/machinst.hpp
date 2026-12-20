@@ -115,7 +115,7 @@ namespace xiao::codegen
     };
 
     template < typename T >
-    concept LabelUseC = requires ( T use, uint32_t from, uint32_t to ) {
-        { T::encode( use, from, to ) } -> std::same_as< int32_t >;
+    concept LabelUseC = requires ( T use, uint32_t from, uint32_t to, int32_t addend ) {
+        { T::encode( use, from, to, addend ) } -> std::same_as< int32_t >;
     };
 } // namespace xiao::codegen
