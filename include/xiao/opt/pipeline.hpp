@@ -6,6 +6,7 @@
 
 #include <xiao/opt/passes/constant_folding.hpp>
 #include <xiao/opt/passes/dead_code_elim.hpp>
+#include <xiao/opt/passes/global_value_numbering.hpp>
 
 #include <array>
 #include <expected>
@@ -25,6 +26,7 @@ namespace xiao::opt
 
     inline constexpr std::array speed_pipeline {
         Pass { "constant folding", fold_constants },
+        Pass { "global value numbering", number_values },
         Pass { "dead code elimination", eliminate_dead_code }
     };
 

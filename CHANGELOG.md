@@ -20,6 +20,9 @@ counts as a breaking change.
 - Dead code elimination at `OptLevel::speed`: unused instructions with no side effects are
   removed, including what constant folding leaves behind. Loads, stores, calls, divisions and
   trapping conversions are always kept
+- Global value numbering at `OptLevel::speed`: a pure computation repeated in a block the first
+  copy dominates reuses the first result. Loads are never merged, and constants only merge within
+  one block
 - `examples/optimise`: prints a function before and after optimisation
 
 ## [0.2.1] - 2026-12-21
