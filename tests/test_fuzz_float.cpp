@@ -1,4 +1,4 @@
-#include "support.hpp"
+#include "reader_support.hpp"
 
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
@@ -181,6 +181,7 @@ namespace
 
     void check( const Program& p, const uint64_t seed )
     {
+        check_round_trip( print( p.jit->irm ) );
         std::mt19937_64 rng { seed ^ 0xf10a7 };
         const auto&     e = edge_values( );
         for ( int round { 0 }; round < 16; ++round )

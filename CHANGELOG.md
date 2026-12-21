@@ -60,13 +60,14 @@ counts as a breaking change.
   `set_srcloc` is never called
 - Verifier errors carry the `block`, the `inst`, the printed instruction and its source location.
   `Err::to_string` formats them as `block3, inst 12 (v7 = iadd v5, v6): msg [loc N]`
+- `xiao-reader/reader.hpp`: `reader::parse_module` reads xiaos textual IR into an `IRModule` plus module decls, and `reader::define_all` defines it in a jit or object module (aot). Errors carry a location, each instruction's `srcloc` is its line.
 
 ### Changed
 
 - `iconst` masks its value to the type's width, so `iconst( i8, -1 )` stores `0xFF`. The printer
   still writes narrow constants as signed numbers
 - `CodegenError::messages` from a verifier failure use the located form from `Err::to_string`
-
+- The IR printer writes each import as a `fnN = ...` line, `symbol_value` and `func_addr` as instructions instead of inline `@name` operands, `sret` / `byval(N)` on entry params, and NaN constants as `nan:0x<bits>` so its output can be read back
 - Signature parameters are `ir::AbiParam` instead of `ir::Type`. Lists of `Type` still convert
 - Headers now use `.hpp` and sources `.cpp`. Update includes, for example
   `<xiao/ir/builder.hh>` becomes `<xiao/ir/builder.hpp>`

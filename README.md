@@ -72,16 +72,17 @@ no downloads). Tests fetch Catch2 and Zydis; pass `-DXIAO_DISASM=OFF` to skip Zy
 | `include/xiao-jit` | JIT module |
 | `include/xiao-object` | COFF object module |
 | `include/xiao-frontend` | SSA construction from variables |
+| `include/xiao-reader` | Text IR reader |
 | `include/xiao-disasm` | Optional Zydis disassembler |
 
 ## Status
 
 Early development; x86-64 only, Windows x64 and System V. Not yet supported: other targets,
-varargs, `br_table`, atomics, ELF/Mach-O, TLS and unwind info. See the [changelog](CHANGELOG.md).
+atomics, ELF/Mach-O, TLS and unwind info. See the [changelog](CHANGELOG.md).
 
 xiao follows [SemVer](https://semver.org): while `0.x`, breaking changes land only in minor
 releases. The stable API is the IR builder and module, `Context`, `isa::lookup_host`, the
-`Module` interface, `JITModule`, `ObjectModule` and `FunctionBuilder`. Anything under
+`Module` interface, `JITModule`, `ObjectModule`, `FunctionBuilder` and `reader::parse_module`. Anything under
 `isa/x86`, `regalloc`, `support` or a `detail` namespace is internal.
 
 ## License

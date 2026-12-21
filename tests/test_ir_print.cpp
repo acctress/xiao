@@ -1,4 +1,4 @@
-#include "support.hpp"
+#include "reader_support.hpp"
 
 using namespace xt;
 
@@ -24,6 +24,7 @@ namespace
         }
         std::string out;
         m.fmt( std::back_inserter( out ), named );
+        check_round_trip( out );
         return out;
     }
 
@@ -304,7 +305,7 @@ TEST_CASE( "printer never inlines a constant address", "[ir][print]" )
     CHECK( text == "define @f() -> i64 {\nblock0:\n    %v0 = iconst.ptr 4096\n    %v1 = load.i64 %v0\n    return %v1\n}\n" );
 }
 
-TEST_CASE( "printer writes data symbols inline with their offsets", "[ir][print]" )
+TEST_CASE( "printer writes symbol_value with colocation and offset", "[ir][print]" )
 {
     const auto text = print_one( Type::i64, { },
                                  []( ir::IRBuilder& b, const Args& )
@@ -332,9 +333,12 @@ TEST_CASE( "printer writes data symbols inline with their offsets", "[ir][print]
     CHECK( text
            == "define @f() -> i64 {\n"
               "block0:\n"
-              "    %v1 = load.i64 @data3\n"
-              "    %v3 = load.i64 @data4+16+8\n"
-              "    %v5 = load.i64 @data5-8\n"
+              "    %v0 = symbol_value colocated @data3\n"
+              "    %v1 = load.i64 %v0\n"
+              "    %v2 = symbol_value @data4+16\n"
+              "    %v3 = load.i64 %v2+8\n"
+              "    %v4 = symbol_value colocated @data5-8\n"
+              "    %v5 = load.i64 %v4\n"
               "    %v6 = iadd %v1, %v3\n"
               "    %v7 = iadd %v6, %v5\n"
               "    return %v7\n"
@@ -355,10 +359,10 @@ TEST_CASE( "printer writes direct calls by name with and without results", "[ir]
                          ( void ) b.call( g, { } );
                          b.ret( r );
                      } );
-    CHECK( text == "define @f(%v0: i64) -> i64 {\nblock0:\n    %v2 = call @fn2(%v0, 3)\n    call @fn7()\n    return %v2\n}\n" );
+    CHECK( text == "define @f(%v0: i64) -> i64 {\n    fn0 = colocated @fn2(i64, i32) -> i64\n    fn1 = @fn7()\n\nblock0:\n    %v2 = call @fn2(%v0, 3)\n    call @fn7()\n    return %v2\n}\n" );
 }
 
-TEST_CASE( "printer writes function addresses inline", "[ir][print]" )
+TEST_CASE( "printer writes function addresses with func_addr", "[ir][print]" )
 {
     const auto text
         = print_one( Type::ptr, { },
@@ -367,7 +371,7 @@ TEST_CASE( "printer writes function addresses inline", "[ir][print]" )
                          const auto f = b.import_function( { ir::extns::function, 9 }, { }, Type::i64, codegen::host_call_conv( ), true );
                          b.ret( b.func_addr( Type::ptr, f ) );
                      } );
-    CHECK( text == "define @f() -> ptr {\nblock0:\n    return @fn9\n}\n" );
+    CHECK( text == "define @f() -> ptr {\n    fn0 = colocated @fn9() -> i64\n\nblock0:\n    %v0 = func_addr @fn9\n    return %v0\n}\n" );
 }
 
 TEST_CASE( "printer writes signatures and indirect calls", "[ir][print]" )
@@ -542,7 +546,7 @@ TEST_CASE( "printer falls back to u-names without a resolver", "[ir][print]" )
         b.ret( b.call( f, { } ) );
         b.finalise( );
     }
-    CHECK( print( m ) == "define @g() -> i64 {\nblock0:\n    %v0 = call @u0:4()\n    return %v0\n}\n" );
+    CHECK( print( m ) == "define @g() -> i64 {\n    fn0 = @u0:4() -> i64\n\nblock0:\n    %v0 = call @u0:4()\n    return %v0\n}\n" );
 }
 
 TEST_CASE( "printer separates functions with a blank line", "[ir][print]" )
@@ -630,4 +634,29 @@ TEST_CASE( "printer writes traps with their codes", "[ir][print]" )
               "    trapz %v0, integer_division_by_zero\n"
               "    trapnz %v0, user5\n"
               "    trap unreachable\n}\n" );
+}
+
+TEST_CASE( "printer writes sret and byval entry params", "[ir][print]" )
+{
+    ir::IRModule m;
+    const auto   r = m.declare( "f", Type::unit, { ir::AbiParam::sret( ), ir::AbiParam::byval( 16 ) }, codegen::CallConv::SystemV );
+    {
+        ir::IRBuilder b { *m.get( r ) };
+        b.switch_to_block( b.add_block( { Type::ptr, Type::ptr } ) );
+        b.ret( );
+        b.finalise( );
+    }
+    CHECK( print( m ).starts_with( "define @f(%v0: sret ptr, %v1: byval(16) ptr)" ) );
+}
+
+TEST_CASE( "printer writes NaN constants with their bits", "[ir][print]" )
+{
+    const auto text = print_one( Type::f64, { },
+                                 []( ir::IRBuilder& b, const Args& )
+                                 {
+                                     ( void ) b.f32const( std::bit_cast< float >( 0xFFC0'0001u ) );
+                                     b.ret( b.f64const( std::bit_cast< double >( 0x7FF8'0000'0000'0002ull ) ) );
+                                 } );
+    CHECK( text.contains( "%v0 = f32const nan:0xffc00001\n" ) );
+    CHECK( text.contains( "%v1 = f64const nan:0x7ff8000000000002\n" ) );
 }

@@ -1,4 +1,4 @@
-#include "support.hpp"
+#include "reader_support.hpp"
 
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
@@ -173,6 +173,7 @@ namespace
 
     void check( const Program& p, const uint64_t seed )
     {
+        check_round_trip( print( p.jit->irm ) );
         std::mt19937_64 rng { seed ^ 0xabcdef };
         const auto&     e = edge_values( );
         for ( int round { 0 }; round < 24; ++round )
@@ -411,6 +412,7 @@ TEST_CASE( "fuzz programs with host calls match the interpreter", "[fuzz][calls]
             xt_fuzz_narrow( static_cast< int32_t >( a[ 0 ] ), static_cast< int8_t >( a[ 1 ] ), static_cast< int16_t >( a[ 2 ] ) ) ) );
     };
 
+    check_round_trip( print( p.jit->irm ) );
     std::mt19937_64 rng { seed };
     for ( int round { 0 }; round < 16; ++round )
     {

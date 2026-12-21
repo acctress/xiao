@@ -121,26 +121,36 @@ namespace xiao::ir
             {
                 return fn.values[ v.id ].type;
             };
+
             const auto op_at = [ & ]( const IRInst& in, const uint16_t k )
             {
                 return fn.operands[ in.ops_offset + k ];
             };
+
             const auto def_of = [ & ]( const ValueRef v ) -> const IRInst*
             {
                 const auto id = fn.values[ v.id ].inst.id;
                 return id < fn.insts.size( ) ? &fn.insts[ id ] : nullptr;
             };
+
             const auto is_const = [ & ]( const ValueRef v )
             {
                 const auto* d = def_of( v );
                 return d && d->op == IROp::iconst;
             };
+
             const auto signed_imm = [ & ]( const IRInst& in )
             {
                 const auto w = bit_width( ty( in.result ) );
                 if ( w == 0 || w >= 64 ) return static_cast< int64_t >( in.imm );
                 return static_cast< int64_t >( in.imm << ( 64 - w ) ) >> ( 64 - w );
             };
+
+            const auto float_text = []( const auto f, const uint64_t bits )
+            {
+                return f != f ? std::format( "nan:0x{:x}", bits ) : std::format( "{:a}", f );
+            };
+
             const auto cc_suffix = []( const codegen::CallConv cc )
             {
                 return cc == codegen::host_call_conv( ) ? std::string { } : std::format( " {}", codegen::to_string( cc ) );
@@ -227,18 +237,13 @@ namespace xiao::ir
 
             for ( const auto& in : fn.insts )
             {
-                if ( in.op == IROp::symbol_value || in.op == IROp::func_addr ) inlined[ in.result.id ] = 1;
                 if ( in.op == IROp::iconst && uses[ in.result.id ] && !blocked[ in.result.id ] ) inlined[ in.result.id ] = 1;
             }
 
             const auto value = [ & ]( const ValueRef v ) -> std::string
             {
                 if ( !inlined[ v.id ] ) return std::format( "%v{}", v.id );
-                const auto& d = *def_of( v );
-                if ( d.op == IROp::iconst ) return std::format( "{}", signed_imm( d ) );
-                if ( d.op == IROp::func_addr ) return std::format( "@{}", names( fn.ext_funcs[ d.imm ].name ) );
-                const auto& g = fn.global_values[ d.imm ];
-                return std::format( "@{}{}", names( g.name ), g.offset ? std::format( "{:+}", g.offset ) : std::string { } );
+                return std::format( "{}", signed_imm( *def_of( v ) ) );
             };
 
             const auto list = [ & ]( const std::span< const ValueRef > vs )
@@ -272,7 +277,8 @@ namespace xiao::ir
                 for ( uint16_t i { 0 }; i < entry.params_count; ++i )
                 {
                     const auto p = fn.block_params[ entry.params_offset + i ];
-                    std::format_to( out, "{}%v{}: {}", i ? ", " : "", p.id, ty( p ) );
+                    const auto param = i < fn.sig.params.size( ) ? fn.sig.params[ i ] : AbiParam { ty( p ) };
+                    std::format_to( out, "{}%v{}: {}", i ? ", " : "", p.id, param );
                 }
             }
             else
@@ -289,12 +295,23 @@ namespace xiao::ir
                 if ( s.ret != Type::unit ) std::format_to( out, " -> {}", s.ret );
                 std::format_to( out, "{}\n", cc_suffix( s.cc ) );
             }
+
+            for ( auto fi { 0uz }; fi < fn.ext_funcs.size( ); fi++ )
+            {
+                const auto& e = fn.ext_funcs[ fi ];
+                std::format_to( out, "    fn{} = {}@{}({}{})", fi, e.colocated ? "colocated " : "", names( e.name ),
+                                types( e.params_offset, e.params_count ), e.variadic ? ( e.params_count ? ", ..." : "..." ) : "" );
+                if ( e.ret != Type::unit ) std::format_to( out, " -> {}", e.ret );
+                std::format_to( out, "{}\n", cc_suffix( e.cc ) );
+            }
+
             for ( auto si { 0uz }; si < fn.stack_slots.size( ); ++si )
             {
                 const auto& s = fn.stack_slots[ si ];
                 std::format_to( out, "    ss{} = explicit_slot {}, align = {}\n", si, s.size, 1ull << s.align_shift );
             }
-            if ( !fn.signatures.empty( ) || !fn.stack_slots.empty( ) ) std::format_to( out, "\n" );
+
+            if ( !fn.signatures.empty( ) || !fn.ext_funcs.empty( ) || !fn.stack_slots.empty( ) ) std::format_to( out, "\n" );
 
             for ( auto bi { 0uz }; bi < fn.blocks.size( ); ++bi )
             {
@@ -323,7 +340,7 @@ namespace xiao::ir
                         return value( op_at( in, k ) );
                     };
 
-                    if ( inlined[ in.result.id ] && ( in.op == IROp::iconst || in.op == IROp::symbol_value || in.op == IROp::func_addr ) )
+                    if ( inlined[ in.result.id ] )
                         continue;
 
                     std::format_to( out, "    " );
@@ -356,8 +373,14 @@ namespace xiao::ir
                         case IROp::uextend:
                         case IROp::sextend:
                         case IROp::ireduce: std::format_to( out, "{}{}.{} {}\n", res, in.op, ty( in.result ), a( 0 ) ); break;
-                        case IROp::func_addr:
-                        case IROp::symbol_value: break;
+                        case IROp::func_addr: std::format_to( out, "{}func_addr @{}\n", res, names( fn.ext_funcs[ in.imm ].name ) ); break;
+                        case IROp::symbol_value:
+                        {
+                            const auto& g = fn.global_values[ in.imm ];
+                            std::format_to( out, "{}symbol_value {}@{}{}\n", res, g.colocated ? "colocated " : "", names( g.name ),
+                                            g.offset ? std::format( "{:+}", g.offset ) : std::string { } );
+                            break;
+                        }
                         case IROp::stack_addr:
                             std::format_to( out, "{}stack_addr.{} ss{}{}\n", res, ty( in.result ), slot_of( in ).id,
                                             offset( slot_offset( in ) ) );
@@ -415,9 +438,9 @@ namespace xiao::ir
                             break;
                         case IROp::trap: std::format_to( out, "trap {}\n", trap_code( in ) ); break;
                         case IROp::f32const:
-                            std::format_to( out, "{}f32const {:a}\n", res, std::bit_cast< float >( static_cast< uint32_t >( in.imm ) ) );
+                            std::format_to( out, "{}f32const {}\n", res, float_text( std::bit_cast< float >( static_cast< uint32_t >( in.imm ) ), in.imm ) );
                             break;
-                        case IROp::f64const: std::format_to( out, "{}f64const {:a}\n", res, std::bit_cast< double >( in.imm ) ); break;
+                        case IROp::f64const: std::format_to( out, "{}f64const {}\n", res, float_text( std::bit_cast< double >( in.imm ), in.imm ) ); break;
                         case IROp::fadd:
                         case IROp::fsub:
                         case IROp::fmul:
