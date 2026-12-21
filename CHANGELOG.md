@@ -7,6 +7,8 @@ counts as a breaking change.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
 ### Added
 
 - `icmp` on `i8`, `i16` and `i32` operands, compared at their own width
@@ -161,5 +163,6 @@ System V, and input it cannot compile returns a `CodegenError` instead of produc
 - There is no thread-local data or unwind information.
 - x86-64 is the only target.
 
-[Unreleased]: https://github.com/acctress/xiao/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/acctress/xiao/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/acctress/xiao/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/acctress/xiao/releases/tag/v0.1.0

@@ -3,9 +3,12 @@
 #include <string_view>
 
 #define XIAO_VERSION_MAJOR  0
-#define XIAO_VERSION_MINOR  1
+#define XIAO_VERSION_MINOR  2
 #define XIAO_VERSION_PATCH  0
-#define XIAO_VERSION_STRING "0.1.0"
+#define XIAO_STRINGIFY_( x ) #x
+#define XIAO_STRINGIFY( x )  XIAO_STRINGIFY_( x )
+#define XIAO_VERSION_STRING                                                                                      \
+    XIAO_STRINGIFY( XIAO_VERSION_MAJOR ) "." XIAO_STRINGIFY( XIAO_VERSION_MINOR ) "." XIAO_STRINGIFY( XIAO_VERSION_PATCH )
 
 namespace xiao
 {
