@@ -228,7 +228,9 @@ block0:
 
 TEST_CASE( "reader round trips every printer construct", "[reader][roundtrip]" )
 {
-    const std::string text = R"(define @f(%v0: sret ptr, %v1: i64, %v2: f64) system_v {
+    constexpr auto other_cc
+        = codegen::host_call_conv( ) == codegen::CallConv::SystemV ? codegen::CallConv::WindowsFastcall : codegen::CallConv::SystemV;
+    const std::string text = R"(define @f(%v0: sret ptr, %v1: i64, %v2: f64) )" + std::string { codegen::to_string( other_cc ) } + R"( {
     sig0 = (i64, ...) -> i32
     fn0 = colocated @g(i64) -> i64
     fn1 = @u0:7(ptr, ...) -> i32
