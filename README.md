@@ -16,6 +16,11 @@
 xiao (小, "small") compiles SSA IR to x86-64 machine code, either JIT into memory (`xiao-jit`) or
 as COFF object files (`xiao-object`). Its design follows [Cranelift](https://cranelift.dev).
 
+It covers integer and floating point code, SSA construction from variables, calls into C
+libraries (variadic functions, `sret` and `byval` structs), jump tables, traps, and a text form of
+the IR that can be printed and read back. [`examples/`](examples) has a program that parses text
+IR and runs it.
+
 ## Example
 
 ```cpp
@@ -57,6 +62,8 @@ Header-only: add `include/` to your include path. To build and run the tests:
 cmake --workflow --preset clang-debug
 ```
 
+The tests also build and run each program in `examples/`; pass `-DXIAO_EXAMPLES=OFF` to skip them.
+
 Presets: `clang-debug`, `clang-release`, `gcc-debug`, `gcc-release` and `consumer` (library only,
 no downloads). Tests fetch Catch2 and Zydis; pass `-DXIAO_DISASM=OFF` to skip Zydis.
 
@@ -73,17 +80,20 @@ no downloads). Tests fetch Catch2 and Zydis; pass `-DXIAO_DISASM=OFF` to skip Zy
 | `include/xiao-object` | COFF object module |
 | `include/xiao-frontend` | SSA construction from variables |
 | `include/xiao-reader` | Text IR reader |
+| `include/xiao-reader` | Text IR reader |
 | `include/xiao-disasm` | Optional Zydis disassembler |
+| `examples` | Runnable examples, built and run with the tests |
 
 ## Status
 
 Early development; x86-64 only, Windows x64 and System V. Not yet supported: other targets,
-atomics, ELF/Mach-O, TLS and unwind info. See the [changelog](CHANGELOG.md).
+defining variadic functions, multiple return values, `fma` and float rounding, atomics,
+ELF/Mach-O, TLS and unwind info. See the [changelog](CHANGELOG.md).
 
 xiao follows [SemVer](https://semver.org): while `0.x`, breaking changes land only in minor
 releases. The stable API is the IR builder and module, `Context`, `isa::lookup_host`, the
-`Module` interface, `JITModule`, `ObjectModule`, `FunctionBuilder` and `reader::parse_module`. Anything under
-`isa/x86`, `regalloc`, `support` or a `detail` namespace is internal.
+`Module` interface, `JITModule`, `ObjectModule`, `FunctionBuilder`, `AbiParam`, the `IRBuilder`
+`_imm` shortcuts, and `reader::parse_module` / `reader::define_all`. Anything under `isa/x86`, `regalloc`, `support` or a `detail` namespace is internal.
 
 ## License
 

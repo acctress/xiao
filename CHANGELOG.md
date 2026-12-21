@@ -60,6 +60,10 @@ counts as a breaking change.
   `set_srcloc` is never called
 - Verifier errors carry the `block`, the `inst`, the printed instruction and its source location.
   `Err::to_string` formats them as `block3, inst 12 (v7 = iadd v5, v6): msg [loc N]`
+- `xiao-reader/reader.hpp`: `reader::parse_module` reads xiao's text IR (functions, imports,
+  data) into an `IRModule` plus module declarations, and `reader::define_all` defines it in a
+  JIT or object module. Errors carry a line and column; each instruction's `srcloc` is its line
+- `examples/jit-from-text`, which parses text IR and calls it through `xiao-jit`
 - `xiao-reader/reader.hpp`: `reader::parse_module` reads xiaos textual IR into an `IRModule` plus module decls, and `reader::define_all` defines it in a jit or object module (aot). Errors carry a location, each instruction's `srcloc` is its line.
 
 ### Changed
@@ -67,6 +71,11 @@ counts as a breaking change.
 - `iconst` masks its value to the type's width, so `iconst( i8, -1 )` stores `0xFF`. The printer
   still writes narrow constants as signed numbers
 - `CodegenError::messages` from a verifier failure use the located form from `Err::to_string`
+- The IR printer writes each import as a `fnN = ...` line, `symbol_value` and `func_addr` as
+  instructions instead of inline `@name` operands, `sret` / `byval(N)` on entry parameters,
+  and NaN constants as `nan:0x<bits>`, so its output can be read back
+- The `XIAO_EXAMPLE` CMake option is now `XIAO_EXAMPLES`. It builds each program in `examples/`
+  and runs it as a test
 - The IR printer writes each import as a `fnN = ...` line, `symbol_value` and `func_addr` as instructions instead of inline `@name` operands, `sret` / `byval(N)` on entry params, and NaN constants as `nan:0x<bits>` so its output can be read back
 - Signature parameters are `ir::AbiParam` instead of `ir::Type`. Lists of `Type` still convert
 - Headers now use `.hpp` and sources `.cpp`. Update includes, for example
@@ -86,8 +95,17 @@ counts as a breaking change.
 
 ### Removed
 
-- The `XIAO_EXAMPLE` CMake option and the example executable.
 - The `Unsupported` error for functions that use floating point types.
+
+### Known limitations
+
+- A function returns at most one value, so C structs of 9 to 16 bytes that come back in two
+  registers can't be returned directly; use `sret`.
+- Variadic functions can be called but not defined.
+- There are no `fma`, rounding (`floor`, `ceil`, `trunc`, `nearest`) or `copysign` operations.
+- Atomics, thread-local data and unwind information are not supported.
+- Object files are COFF only. ELF and Mach-O are not supported.
+- x86-64 is the only target.
 
 ## [0.1.0] - 2026-11-22
 
