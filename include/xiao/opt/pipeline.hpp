@@ -5,6 +5,7 @@
 #include <xiao/opt/editor.hpp>
 
 #include <xiao/opt/passes/constant_folding.hpp>
+#include <xiao/opt/passes/dead_code_elim.hpp>
 
 #include <array>
 #include <expected>
@@ -22,8 +23,9 @@ namespace xiao::opt
         void ( *run )( FuncEditor& ) { };
     };
 
-    inline constexpr std::array< Pass, 1 > speed_pipeline {
-        Pass { "constant folding", fold_constants }
+    inline constexpr std::array speed_pipeline {
+        Pass { "constant folding", fold_constants },
+        Pass { "dead code elimination", eliminate_dead_code }
     };
 
     [[nodiscard]] inline std::expected< void, std::vector< std::string > > verify_after( ir::IRFunction& fn, const std::string_view pass )
