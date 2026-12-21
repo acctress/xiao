@@ -2,6 +2,7 @@
 
 #include <xiao/ir/verifier.hpp>
 #include <xiao/codegen/isa.hpp>
+#include <xiao/opt/pipeline.hpp>
 #include <optional>
 
 namespace xiao::codegen
@@ -52,6 +53,13 @@ namespace xiao::codegen
 
                 return std::unexpected( std::move( err ) );
             }
+        }
+
+        if ( auto opt = opt::optimise( *m_fn, isa.flags( ) ); !opt )
+        {
+            CodegenError err { .kind = CodegenError::Kind::Verifier, .messages = std::move( opt.error( ) ) };
+            m_error = err;
+            return std::unexpected( std::move( err ) );
         }
 
         auto result = isa.compile_function( *m_fn );

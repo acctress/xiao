@@ -163,10 +163,10 @@ namespace
     [[nodiscard]] Program make( Body&& body )
     {
         Program p;
-        p.jit         = std::make_unique< Jit >( );
+        p.jit         = std::make_unique< Jit >( jit::JITBuilder { isa::lookup_host( opt_flags( ) ) } );
         const auto id = p.jit->define( "fuzz", Type::i64, { Type::i64, Type::i64, Type::i64, Type::ptr }, std::forward< Body >( body ) );
         p.jit->finalise( );
-        p.fn   = p.jit->irm.get( ir::FunctionRef { 0 } );
+        p.fn   = p.jit->unoptimised[ 0 ];
         p.call = p.jit->get< int64_t( int64_t, int64_t, int64_t, int64_t* ) >( id );
         return p;
     }
@@ -367,7 +367,7 @@ TEST_CASE( "fuzz programs with host calls match the interpreter", "[fuzz][calls]
 {
     const auto seed = GENERATE( range< uint64_t >( 5000, 5121 ) );
 
-    jit::JITBuilder builder { isa::lookup_host( ) };
+    jit::JITBuilder builder { isa::lookup_host( opt_flags( ) ) };
     builder.symbol( "mix", reinterpret_cast< const void* >( &xt_fuzz_mix ) );
     builder.symbol( "narrow", reinterpret_cast< const void* >( &xt_fuzz_narrow ) );
     auto j = std::make_unique< Jit >( std::move( builder ) );
@@ -401,7 +401,7 @@ TEST_CASE( "fuzz programs with host calls match the interpreter", "[fuzz][calls]
     j->finalise( );
 
     Program p;
-    p.fn   = j->irm.get( ir::FunctionRef { 0 } );
+    p.fn   = j->unoptimised[ 0 ];
     p.call = j->get< int64_t( int64_t, int64_t, int64_t, int64_t* ) >( id );
     p.jit  = std::move( j );
 
