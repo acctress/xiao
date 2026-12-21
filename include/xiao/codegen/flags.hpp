@@ -9,6 +9,12 @@ namespace xiao::codegen
         Inline
     };
 
+    enum class OptLevel : uint8_t
+    {
+        none,
+        speed
+    };
+
     struct Flags
     {
         bool            enable_verifier { true };
@@ -18,5 +24,6 @@ namespace xiao::codegen
         bool            has_popcnt { false };
         bool            has_lzcnt { false };
         bool            has_bmi1 { false };
+        OptLevel        opt_level { OptLevel::none };
     };
 } // namespace xiao::codegen

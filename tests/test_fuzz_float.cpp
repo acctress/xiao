@@ -52,9 +52,23 @@ namespace
 
         [[nodiscard]] ValueRef fconst( const Type ty )
         {
-            static constexpr double picks[] = { 0.0,  -0.0, 1.0,  -1.0, 0.5, 2.5, 1e10, -3e-7, 4294967296.0, 9.3e18, 2e19, -2e19,
-                                                1e300, std::numeric_limits< double >::infinity( ), -std::numeric_limits< double >::infinity( ),
-                                                std::numeric_limits< double >::quiet_NaN( ), std::numeric_limits< double >::denorm_min( ) };
+            static constexpr double picks[] = { 0.0,
+                                                -0.0,
+                                                1.0,
+                                                -1.0,
+                                                0.5,
+                                                2.5,
+                                                1e10,
+                                                -3e-7,
+                                                4294967296.0,
+                                                9.3e18,
+                                                2e19,
+                                                -2e19,
+                                                1e300,
+                                                std::numeric_limits< double >::infinity( ),
+                                                -std::numeric_limits< double >::infinity( ),
+                                                std::numeric_limits< double >::quiet_NaN( ),
+                                                std::numeric_limits< double >::denorm_min( ) };
             if ( pick( 4 ) == 0 )
                 return ty == Type::f64 ? m_b.f64const( std::bit_cast< double >( m_rng( ) ) )
                                        : m_b.f32const( std::bit_cast< float >( static_cast< uint32_t >( m_rng( ) ) ) );
@@ -104,8 +118,8 @@ namespace
                 }
                 case 5:
                 {
-                    const auto cond = pick( 2 ) ? m_b.fcmp( static_cast< ir::FloatCC >( pick( 14 ) ), any_of( fty ), any_of( fty ) )
-                                                : any_of( ity );
+                    const auto cond
+                        = pick( 2 ) ? m_b.fcmp( static_cast< ir::FloatCC >( pick( 14 ) ), any_of( fty ), any_of( fty ) ) : any_of( ity );
                     add( m_b.select( cond, any_of( fty ), any_of( fty ) ) );
                     break;
                 }
@@ -120,8 +134,13 @@ namespace
                     add( pick( 2 ) ? m_b.bitcast( fty, any_of( bits ) ) : m_b.bitcast( bits, canonical( any_of( fty ) ) ) );
                     break;
                 }
-                case 12: add( m_b.load( fty, buf, static_cast< int32_t >( pick( 8 ) * 8 + ( fty == Type::f32 ? pick( 2 ) * 4 : 0 ) ) ) ); break;
-                case 13: m_b.store( canonical( any_of( fty ) ), buf, static_cast< int32_t >( pick( 8 ) * 8 + ( fty == Type::f32 ? pick( 2 ) * 4 : 0 ) ) ); break;
+                case 12:
+                    add( m_b.load( fty, buf, static_cast< int32_t >( pick( 8 ) * 8 + ( fty == Type::f32 ? pick( 2 ) * 4 : 0 ) ) ) );
+                    break;
+                case 13:
+                    m_b.store( canonical( any_of( fty ) ), buf,
+                               static_cast< int32_t >( pick( 8 ) * 8 + ( fty == Type::f32 ? pick( 2 ) * 4 : 0 ) ) );
+                    break;
                 case 14: add( m_b.iadd( any_of( Type::i64 ), m_b.iconst( Type::i64, m_rng( ) ) ) ); break;
                 default: add( m_b.imul( any_of( Type::i64 ), convert( Type::i64, any_of( fty ) ) ) ); break;
             }
@@ -171,10 +190,10 @@ namespace
     [[nodiscard]] Program make( Body&& body )
     {
         Program p;
-        p.jit         = std::make_unique< Jit >( );
+        p.jit         = std::make_unique< Jit >( jit::JITBuilder { isa::lookup_host( opt_flags( ) ) } );
         const auto id = p.jit->define( "fuzz", Type::i64, { Type::i64, Type::i64, Type::ptr }, std::forward< Body >( body ) );
         p.jit->finalise( );
-        p.fn   = p.jit->irm.get( ir::FunctionRef { 0 } );
+        p.fn   = p.jit->unoptimised[ 0 ];
         p.call = p.jit->get< int64_t( int64_t, int64_t, int64_t* ) >( id );
         return p;
     }
@@ -193,10 +212,10 @@ namespace
             for ( auto& m : mem_jit ) m = static_cast< int64_t >( rng( ) );
             auto mem_ref = mem_jit;
 
-            const uint64_t args[] = { static_cast< uint64_t >( a[ 0 ] ), static_cast< uint64_t >( a[ 1 ] ),
-                                      reinterpret_cast< uint64_t >( mem_ref.data( ) ) };
-            const auto     want   = Interp { }.run( *p.fn, args );
-            const auto     got    = static_cast< uint64_t >( p.call( a[ 0 ], a[ 1 ], mem_jit.data( ) ) );
+            const uint64_t args[]
+                = { static_cast< uint64_t >( a[ 0 ] ), static_cast< uint64_t >( a[ 1 ] ), reinterpret_cast< uint64_t >( mem_ref.data( ) ) };
+            const auto want = Interp { }.run( *p.fn, args );
+            const auto got  = static_cast< uint64_t >( p.call( a[ 0 ], a[ 1 ], mem_jit.data( ) ) );
 
             INFO( "seed " << seed << " round " << round << " args " << a[ 0 ] << ", " << a[ 1 ] );
             INFO( print( p.jit->irm ) );
@@ -204,13 +223,13 @@ namespace
             for ( std::size_t k { 0 }; k < mem_jit.size( ); ++k )
             {
                 INFO( "memory word " << k );
-                const auto jb = static_cast< uint64_t >( mem_jit[ k ] );
-                const auto rb = static_cast< uint64_t >( mem_ref[ k ] );
+                const auto jb     = static_cast< uint64_t >( mem_jit[ k ] );
+                const auto rb     = static_cast< uint64_t >( mem_ref[ k ] );
                 const bool lo_nan = std::isnan( std::bit_cast< float >( static_cast< uint32_t >( jb ) ) )
                                  && std::isnan( std::bit_cast< float >( static_cast< uint32_t >( rb ) ) );
                 const bool hi_nan = std::isnan( std::bit_cast< float >( static_cast< uint32_t >( jb >> 32 ) ) )
                                  && std::isnan( std::bit_cast< float >( static_cast< uint32_t >( rb >> 32 ) ) );
-                const bool d_nan  = std::isnan( std::bit_cast< double >( jb ) ) && std::isnan( std::bit_cast< double >( rb ) );
+                const bool d_nan = std::isnan( std::bit_cast< double >( jb ) ) && std::isnan( std::bit_cast< double >( rb ) );
                 REQUIRE( ( jb == rb || d_nan || lo_nan || hi_nan ) );
             }
         }
