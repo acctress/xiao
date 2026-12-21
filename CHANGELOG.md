@@ -7,6 +7,21 @@ counts as a breaking change.
 
 ## [Unreleased]
 
+### Added
+
+- `codegen::OptLevel` and `Flags::opt_level`. At `speed`, `Context::compile` runs the passes in
+  `xiao/opt/pipeline.hpp` before lowering and edits the function it was given. The default,
+  `none`, leaves the function untouched
+- `opt::FuncEditor` for passes: replace a value's uses, remove instructions, and rebuild the
+  function with unreachable blocks dropped
+- Constant folding at `OptLevel::speed`: integer operations on constants become constants,
+  identities such as `x + 0`, `x * 1` and `x - x` are simplified, and `brif`, `br_table`,
+  `trapz` and `trapnz` on constants are resolved. Divisions that would trap are never folded
+- Dead code elimination at `OptLevel::speed`: unused instructions with no side effects are
+  removed, including what constant folding leaves behind. Loads, stores, calls, divisions and
+  trapping conversions are always kept
+- `examples/optimise`: prints a function before and after optimisation
+
 ## [0.2.1] - 2026-12-21
 
 ### Fixed
