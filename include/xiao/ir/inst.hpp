@@ -8,6 +8,7 @@
 
 #include <iterator>
 #include <string_view>
+#include <utility>
 
 namespace xiao::ir
 {
@@ -274,6 +275,7 @@ struct std::formatter< xiao::ir::ICmpCC >
             case ugt: return std::format_to( ctx.out( ), "ugt" );
             case uge: return std::format_to( ctx.out( ), "uge" );
         }
+        std::unreachable( );
     }
 };
 

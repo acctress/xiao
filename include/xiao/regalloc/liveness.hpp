@@ -107,7 +107,7 @@ namespace xiao::regalloc
 
                     for ( auto w { 0uz }; w < in.words.size( ); ++w )
                     {
-                        const auto nx  = gen[ b ].words[ w ] | out.words[ w ] & ~kill[ b ].words[ w ];
+                        const auto nx  = gen[ b ].words[ w ] | ( out.words[ w ] & ~kill[ b ].words[ w ] );
                         changed       |= nx != in.words[ w ];
                         in.words[ w ]  = nx;
                     }

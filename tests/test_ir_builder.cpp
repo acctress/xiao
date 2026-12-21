@@ -911,6 +911,19 @@ TEST_CASE( "module declare with a span copies the parameter types", "[ir][module
     CHECK( fn->sig.cc == codegen::CallConv::WindowsFastcall );
 }
 
+TEST_CASE( "module declare without parameters takes no parameter list", "[ir][module]" )
+{
+    ir::IRModule irm;
+    const auto   a = irm.declare( "a", Type::i64 );
+    const auto   b = irm.declare( "b", Type::i64, { } );
+    const auto   c = irm.declare( "c", Type::unit, { }, codegen::CallConv::SystemV );
+    CHECK( irm.get( a )->sig.params.empty( ) );
+    CHECK( irm.get( a )->sig.cc == codegen::host_call_conv( ) );
+    CHECK( irm.get( b )->sig.params.empty( ) );
+    CHECK( irm.get( c )->sig.params.empty( ) );
+    CHECK( irm.get( c )->sig.cc == codegen::CallConv::SystemV );
+}
+
 TEST_CASE( "module functions lists declarations in order", "[ir][module]" )
 {
     ir::IRModule irm;

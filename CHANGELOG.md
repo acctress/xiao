@@ -7,6 +7,16 @@ counts as a breaking change.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-21
+
+### Fixed
+
+- `IRModule::declare( name, ret )` with no parameter list no longer fails to compile as an
+  ambiguous call
+- The headers build without warnings on GCC 14 with `-Wall -Wextra`: `-Wreturn-type` in the
+  `Type` and `ICmpCC` formatters and the condition code mapping, `-Wparentheses` and
+  `-Wrange-loop-construct` in lowering and liveness
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
@@ -163,6 +173,7 @@ System V, and input it cannot compile returns a `CodegenError` instead of produc
 - There is no thread-local data or unwind information.
 - x86-64 is the only target.
 
-[Unreleased]: https://github.com/acctress/xiao/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/acctress/xiao/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/acctress/xiao/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/acctress/xiao/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/acctress/xiao/releases/tag/v0.1.0

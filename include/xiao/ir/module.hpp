@@ -61,7 +61,7 @@ namespace xiao::ir
         }
 
         [[nodiscard]] FunctionRef declare( const std::string_view name, const Type ret,
-                                           const std::initializer_list< const AbiParam > params = { },
+                                           const std::initializer_list< const AbiParam > params,
                                            const codegen::CallConv                       cc     = codegen::host_call_conv( ) )
         { return declare( name, ret, std::span { params.begin( ), params.size( ) }, cc ); }
 

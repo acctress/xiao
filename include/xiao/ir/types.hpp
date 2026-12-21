@@ -6,6 +6,7 @@
 
 #include <format>
 #include <cstdint>
+#include <utility>
 
 namespace xiao::ir
 {
@@ -98,6 +99,7 @@ struct std::formatter< xiao::ir::Type >
             case xiao::ir::Type::ptr: return std::format_to( ctx.out( ), "ptr" );
             case xiao::ir::Type::unit: return std::format_to( ctx.out( ), "unit" );
         }
+        std::unreachable( );
     }
 };
 

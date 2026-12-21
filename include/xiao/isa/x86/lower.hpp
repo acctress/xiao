@@ -19,6 +19,7 @@
 #include <optional>
 #include <span>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace xiao::x86_64
@@ -408,7 +409,7 @@ namespace xiao::x86_64
                 case rotl:
                 case rotr:
                     if ( const auto v = const_value( rhs ); i == 1 && v )
-                        return static_cast< int32_t >( *v & ir::bit_width( type_of( lhs ) ) - 1 );
+                        return static_cast< int32_t >( *v & ( ir::bit_width( type_of( lhs ) ) - 1 ) );
                     return std::nullopt;
                 default: return std::nullopt;
             }
@@ -1260,7 +1261,7 @@ namespace xiao::x86_64
 
             const int64_t hi = is_signed ? ( int64_t { 1 } << ( bits - 1 ) ) - 1 : static_cast< int64_t >( ( uint64_t { 1 } << bits ) - 1 );
             const int64_t lo = is_signed ? -( int64_t { 1 } << ( bits - 1 ) ) : 0;
-            for ( const auto [ bound, cc ] : {
+            for ( const auto& [ bound, cc ] : {
                       std::pair {hi, CC::G},
                        std::pair {lo, CC::L}
             } )
@@ -1507,6 +1508,7 @@ namespace xiao::x86_64
                 case ir::ICmpCC::ugt: return CC::A;
                 case ir::ICmpCC::uge: return CC::AE;
             }
+            std::unreachable( );
         }
     };
 } // namespace xiao::x86_64

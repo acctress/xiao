@@ -4,7 +4,7 @@
 
 #define XIAO_VERSION_MAJOR  0
 #define XIAO_VERSION_MINOR  2
-#define XIAO_VERSION_PATCH  0
+#define XIAO_VERSION_PATCH  1
 #define XIAO_STRINGIFY_( x ) #x
 #define XIAO_STRINGIFY( x )  XIAO_STRINGIFY_( x )
 #define XIAO_VERSION_STRING                                                                                      \

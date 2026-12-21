@@ -354,7 +354,7 @@ namespace xt {
                         case ushr:
                         case sshr: {
                             const auto vt = ty(op(i, 0));
-                            const auto n = get(op(i, 1)) & ir::bit_width(vt) - 1;
+                            const auto n = get(op(i, 1)) & (ir::bit_width(vt) - 1);
                             const auto v = get(op(i, 0));
                             if (i.op == ishl) set(v << n);
                             else if (i.op == ushr)
