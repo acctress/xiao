@@ -160,6 +160,13 @@ namespace xiao::ir
             return v;
         }
 
+        void set_srcloc( const uint32_t loc )
+        {
+            if ( !m_srclocs_on ) m_srclocs.assign( m_insts.size( ), ~0u );
+            m_srcloc     = loc;
+            m_srclocs_on = true;
+        }
+
         [[nodiscard]] BlockRef current_block( ) const noexcept
         { return m_cur; }
 
@@ -246,7 +253,74 @@ namespace xiao::ir
         { return emit_unary( IROp::bitcast, ty, a ); }
 
         [[nodiscard]] ValueRef iconst( const Type ty, const uint64_t imm )
-        { return emit( IROp::iconst, ty, { }, imm ); }
+        {
+            const auto bits = bit_width( ty );
+            const auto mask = bits >= 64 ? ~uint64_t { } : ( uint64_t { 1 } << bits ) - 1;
+            return emit( IROp::iconst, ty, { }, imm & mask );
+        }
+
+        [[nodiscard]] ValueRef i8const( const int8_t v )
+        { return iconst( Type::i8, static_cast< uint64_t >( v ) ); }
+
+        [[nodiscard]] ValueRef i16const( const int16_t v )
+        { return iconst( Type::i16, static_cast< uint64_t >( v ) ); }
+
+        [[nodiscard]] ValueRef i32const( const int32_t v )
+        { return iconst( Type::i32, static_cast< uint64_t >( v ) ); }
+
+        [[nodiscard]] ValueRef i64const( const int64_t v )
+        { return iconst( Type::i64, static_cast< uint64_t >( v ) ); }
+
+        [[nodiscard]] ValueRef iconst_like( const ValueRef a, const int64_t imm )
+        { return iconst( m_values[ a.id ].type, static_cast< uint64_t >( imm ) ); }
+
+        [[nodiscard]] ValueRef iadd_imm( const ValueRef a, const int64_t imm )
+        { return iadd( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef isub_imm( const ValueRef a, const int64_t imm )
+        { return isub( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef imul_imm( const ValueRef a, const int64_t imm )
+        { return imul( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef idiv_imm( const ValueRef a, const int64_t imm )
+        { return idiv( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef udiv_imm( const ValueRef a, const int64_t imm )
+        { return udiv( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef srem_imm( const ValueRef a, const int64_t imm )
+        { return srem( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef urem_imm( const ValueRef a, const int64_t imm )
+        { return urem( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef band_imm( const ValueRef a, const int64_t imm )
+        { return band( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef bor_imm( const ValueRef a, const int64_t imm )
+        { return bor( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef bxor_imm( const ValueRef a, const int64_t imm )
+        { return bxor( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef ishl_imm( const ValueRef a, const int64_t imm )
+        { return ishl( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef ushr_imm( const ValueRef a, const int64_t imm )
+        { return ushr( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef sshr_imm( const ValueRef a, const int64_t imm )
+        { return sshr( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef rotl_imm( const ValueRef a, const int64_t imm )
+        { return rotl( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef rotr_imm( const ValueRef a, const int64_t imm )
+        { return rotr( a, iconst_like( a, imm ) ); }
+
+        [[nodiscard]] ValueRef icmp_imm( const ICmpCC cc, const ValueRef a, const int64_t imm )
+        { return icmp( cc, a, iconst_like( a, imm ) ); }
 
         [[nodiscard]] ValueRef iadd( const ValueRef a, const ValueRef b )
         { return emit_binop( IROp::iadd, a, b ); }
@@ -450,6 +524,7 @@ namespace xiao::ir
             m_fn.global_values   = copy_to_arena< GlobalValueData >( arena, m_global_values );
             m_fn.signatures      = copy_to_arena< ExtSig >( arena, m_signatures );
             m_fn.stack_slots     = copy_to_arena< StackSlotData >( arena, m_stack_slots );
+            m_fn.srclocs         = copy_to_arena< uint32_t >( arena, m_srclocs );
         }
 
     private:
@@ -472,6 +547,9 @@ namespace xiao::ir
         std::vector< GlobalValueData >                                  m_global_values;
         std::vector< ExtSig >                                           m_signatures;
         std::vector< StackSlotData >                                    m_stack_slots;
+        std::vector< uint32_t >                                         m_srclocs;
+        uint32_t                                                        m_srcloc { ~0u };
+        bool                                                            m_srclocs_on { };
 
         [[nodiscard]] ValueRef push_value( const Type ty, const InstRef inst )
         {
@@ -495,6 +573,7 @@ namespace xiao::ir
 
             for ( const auto op_ref : ops ) m_operands.push_back( op_ref );
             m_insts.push_back( inst );
+            if ( m_srclocs_on ) m_srclocs.push_back( m_srcloc );
             return vref;
         }
 

@@ -35,6 +35,9 @@ namespace xiao::frontend
         void switch_to_block( const ir::BlockRef b )
         { m_ir.switch_to_block( b ); }
 
+        void set_srcloc( const uint32_t loc )
+        { m_ir.set_srcloc( loc ); }
+
         [[nodiscard]] Variable declare_var( const ir::Type ty )
         {
             m_var_types.push_back( ty );

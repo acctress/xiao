@@ -20,9 +20,11 @@ namespace xiao::ir
     public:
         explicit IRModule( const std::size_t arena_size = support::Arena::default_slab_size ) : m_arena { arena_size } { }
 
-        IRModule( IRModule&& other ) noexcept
-            : m_arena { std::move( other.m_arena ) }, m_functions { std::move( other.m_functions ) },
-              m_strings { std::move( other.m_strings ) }, m_lookup { std::move( other.m_lookup ) }
+        IRModule( IRModule&& other ) noexcept :
+            m_arena { std::move( other.m_arena ) },
+            m_functions { std::move( other.m_functions ) },
+            m_strings { std::move( other.m_strings ) },
+            m_lookup { std::move( other.m_lookup ) }
         { rebind_functions( ); }
 
         IRModule& operator= ( IRModule&& other ) noexcept
@@ -60,7 +62,7 @@ namespace xiao::ir
 
         [[nodiscard]] FunctionRef declare( const std::string_view name, const Type ret,
                                            const std::initializer_list< const AbiParam > params = { },
-                                           const codegen::CallConv                   cc     = codegen::host_call_conv( ) )
+                                           const codegen::CallConv                       cc     = codegen::host_call_conv( ) )
         { return declare( name, ret, std::span { params.begin( ), params.size( ) }, cc ); }
 
         //! @brief Intern a string; returns a StringRef + view pair.
@@ -94,7 +96,13 @@ namespace xiao::ir
 
         template < typename O >
         void fmt( O out ) const
-        { fmt( out, []( const ExternalName n ) { return std::format( "u{}:{}", n.ns, n.index ); } ); }
+        {
+            fmt( out,
+                 []( const ExternalName n )
+                 {
+                     return std::format( "u{}:{}", n.ns, n.index );
+                 } );
+        }
 
         template < typename O, typename Names >
         void fmt( O out, Names&& names ) const
@@ -109,8 +117,14 @@ namespace xiao::ir
         template < typename O, typename Names >
         void fmt_function( O out, const IRFunction& fn, Names&& names ) const
         {
-            const auto ty     = [ & ]( const ValueRef v ) { return fn.values[ v.id ].type; };
-            const auto op_at  = [ & ]( const IRInst& in, const uint16_t k ) { return fn.operands[ in.ops_offset + k ]; };
+            const auto ty = [ & ]( const ValueRef v )
+            {
+                return fn.values[ v.id ].type;
+            };
+            const auto op_at = [ & ]( const IRInst& in, const uint16_t k )
+            {
+                return fn.operands[ in.ops_offset + k ];
+            };
             const auto def_of = [ & ]( const ValueRef v ) -> const IRInst*
             {
                 const auto id = fn.values[ v.id ].inst.id;
@@ -121,8 +135,16 @@ namespace xiao::ir
                 const auto* d = def_of( v );
                 return d && d->op == IROp::iconst;
             };
-            const auto cc_suffix = [ ]( const codegen::CallConv cc )
-            { return cc == codegen::host_call_conv( ) ? std::string { } : std::format( " {}", codegen::to_string( cc ) ); };
+            const auto signed_imm = [ & ]( const IRInst& in )
+            {
+                const auto w = bit_width( ty( in.result ) );
+                if ( w == 0 || w >= 64 ) return static_cast< int64_t >( in.imm );
+                return static_cast< int64_t >( in.imm << ( 64 - w ) ) >> ( 64 - w );
+            };
+            const auto cc_suffix = []( const codegen::CallConv cc )
+            {
+                return cc == codegen::host_call_conv( ) ? std::string { } : std::format( " {}", codegen::to_string( cc ) );
+            };
 
             const auto expected = [ & ]( const IRBlock& b, const IRInst& in, const uint16_t k ) -> std::optional< Type >
             {
@@ -213,7 +235,7 @@ namespace xiao::ir
             {
                 if ( !inlined[ v.id ] ) return std::format( "%v{}", v.id );
                 const auto& d = *def_of( v );
-                if ( d.op == IROp::iconst ) return std::format( "{}", static_cast< int64_t >( d.imm ) );
+                if ( d.op == IROp::iconst ) return std::format( "{}", signed_imm( d ) );
                 if ( d.op == IROp::func_addr ) return std::format( "@{}", names( fn.ext_funcs[ d.imm ].name ) );
                 const auto& g = fn.global_values[ d.imm ];
                 return std::format( "@{}{}", names( g.name ), g.offset ? std::format( "{:+}", g.offset ) : std::string { } );
@@ -227,7 +249,9 @@ namespace xiao::ir
             };
 
             const auto target = [ & ]( const uint32_t id, const std::span< const ValueRef > args )
-            { return args.empty( ) ? std::format( "block{}", id ) : std::format( "block{}({})", id, list( args ) ); };
+            {
+                return args.empty( ) ? std::format( "block{}", id ) : std::format( "block{}({})", id, list( args ) );
+            };
 
             const auto types = [ & ]( const uint32_t offset, const uint16_t count )
             {
@@ -236,7 +260,10 @@ namespace xiao::ir
                 return s;
             };
 
-            const auto offset = [ ]( const int32_t off ) { return off ? std::format( "{:+}", off ) : std::string { }; };
+            const auto offset = []( const int32_t off )
+            {
+                return off ? std::format( "{:+}", off ) : std::string { };
+            };
 
             std::format_to( out, "define @{}(", string( fn.name ) );
             if ( !fn.blocks.empty( ) )
@@ -291,7 +318,10 @@ namespace xiao::ir
                 {
                     const auto& in  = fn.insts[ b.insts_offset + ii ];
                     const auto  res = std::format( "%v{} = ", in.result.id );
-                    const auto  a   = [ & ]( const uint16_t k ) { return value( op_at( in, k ) ); };
+                    const auto  a   = [ & ]( const uint16_t k )
+                    {
+                        return value( op_at( in, k ) );
+                    };
 
                     if ( inlined[ in.result.id ] && ( in.op == IROp::iconst || in.op == IROp::symbol_value || in.op == IROp::func_addr ) )
                         continue;
@@ -299,9 +329,7 @@ namespace xiao::ir
                     std::format_to( out, "    " );
                     switch ( in.op )
                     {
-                        case IROp::iconst:
-                            std::format_to( out, "{}iconst.{} {}\n", res, ty( in.result ), static_cast< int64_t >( in.imm ) );
-                            break;
+                        case IROp::iconst: std::format_to( out, "{}iconst.{} {}\n", res, ty( in.result ), signed_imm( in ) ); break;
                         case IROp::iadd:
                         case IROp::isub:
                         case IROp::imul:
@@ -373,9 +401,10 @@ namespace xiao::ir
                         }
                         case IROp::br_table:
                         {
-                            const auto succs = fn.succs.subspan( b.succs_offset, b.succs_count );
+                            const auto  succs = fn.succs.subspan( b.succs_offset, b.succs_count );
                             std::string tbl;
-                            for ( auto k { 0uz }; k + 1 < succs.size( ); ++k ) tbl += std::format( "{}block{}", k ? ", " : "", succs[ k ].id );
+                            for ( auto k { 0uz }; k + 1 < succs.size( ); ++k )
+                                tbl += std::format( "{}block{}", k ? ", " : "", succs[ k ].id );
                             std::format_to( out, "br_table {}, block{}, [{}]\n", a( 0 ), succs.back( ).id, tbl );
                             break;
                         }

@@ -67,3 +67,39 @@ TEST_CASE( "dominator tree of a loop", "[ir][dom]" )
     CHECK( dom.block_dominates( 1, 2 ) );
     CHECK_FALSE( dom.block_dominates( 2, 1 ) );
 }
+TEST_CASE( "dominator tree of a br_table with 300 targets", "[ir][dom][br_table]" )
+{
+    ir::IRModule irm;
+    auto&        fn = *irm.get( irm.declare( "f", Type::i64, { Type::i64 } ) );
+    {
+        ir::IRBuilder               b { fn };
+        const auto                  entry = b.add_block( { Type::i64 } );
+        std::vector< ir::BlockRef > targets;
+        for ( int k { 0 }; k < 300; ++k ) targets.push_back( b.add_block( { } ) );
+        const auto dflt  = b.add_block( { } );
+        const auto deep  = b.add_block( { } );
+        const auto merge = b.add_block( { } );
+
+        b.switch_to_block( entry );
+        b.br_table( b.param( 0 ), dflt, targets );
+        for ( int k { 0 }; k < 300; ++k )
+        {
+            b.switch_to_block( targets[ k ] );
+            b.br( k == 150 ? deep : merge );
+        }
+        b.switch_to_block( dflt );
+        b.br( merge );
+        b.switch_to_block( deep );
+        b.br( merge );
+        b.switch_to_block( merge );
+        b.ret( b.param( 0 ) );
+        b.finalise( );
+    }
+
+    const ir::DomTree dom { fn };
+    for ( uint32_t k { 1 }; k <= 301; ++k ) CHECK( dom.idom( k ) == 0 );
+    CHECK( dom.idom( 302 ) == 151 );
+    CHECK( dom.idom( 303 ) == 0 );
+    CHECK( dom.block_dominates( 151, 302 ) );
+    CHECK_FALSE( dom.block_dominates( 151, 303 ) );
+}

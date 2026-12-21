@@ -1,7 +1,10 @@
 #include "support.hpp"
 
+#include <xiao-frontend/builder.hpp>
+
 #include <catch2/generators/catch_generators.hpp>
 
+#include <array>
 #include <cstdint>
 #include <format>
 #include <limits>
@@ -1571,4 +1574,80 @@ TEST_CASE("verifier accepts a block that is only a trap", "[verifier]") {
     auto &block = f.fn->blocks[0];
     REQUIRE(block.insts_count == 1);
     CHECK(f.errors( ).empty( ));
+}
+
+TEST_CASE("verifier errors name the block, the instruction and the source location", "[verifier][srcloc]") {
+    Fn f{Type::i64, {Type::i64, Type::i32}};
+    f.build([](ir::IRBuilder &b) {
+        b.switch_to_block(b.add_block({Type::i64, Type::i32}));
+        const auto ok = b.iadd(b.param(0), b.param(0));
+        b.set_srcloc(42);
+        const auto bad = b.iadd(ok, b.param(1));
+        b.set_srcloc(7);
+        b.ret(bad);
+    });
+
+    REQUIRE(f.fn->srclocs.size() == f.fn->insts.size());
+    CHECK(f.fn->srclocs[0] == ~0u);
+    CHECK(f.fn->srclocs[1] == 42);
+    CHECK(f.fn->srclocs[2] == 7);
+
+    ir::IRVerifier v;
+    v.visit_function(*f.fn);
+    REQUIRE(v.errs.size() == 1);
+    const auto &e = v.errs[0];
+    CHECK(e.msg == "iadd: operand types i64 and i32 don't match");
+    CHECK(e.block.id == 0);
+    CHECK(e.inst.id == 1);
+    CHECK(e.srcloc == 42);
+    CHECK(e.to_string() == "block0, inst 1 (v3 = iadd v2, v1): iadd: operand types i64 and i32 don't match [loc 42]");
+}
+
+TEST_CASE("verifier errors without a source location table carry no loc", "[verifier][srcloc]") {
+    Fn f{Type::unit, {}};
+    f.build([](ir::IRBuilder &b) {
+        const auto e = b.add_block();
+        b.switch_to_block(e);
+        (void) b.iconst(Type::f64, 0);
+        b.ret();
+        (void) b.add_block();
+    });
+
+    CHECK(f.fn->srclocs.empty());
+
+    ir::IRVerifier v;
+    v.visit_function(*f.fn);
+    REQUIRE(v.errs.size() == 2);
+    CHECK(v.errs[0].to_string() == "block0, inst 0 (v0 = iconst 0): iconst: type f64 is not an integer type");
+    CHECK(v.errs[1].to_string() == "block1: block is empty, no terminator.");
+}
+
+TEST_CASE("verifier errors about the signature name no block", "[verifier][srcloc]") {
+    Fn f{Type::i64, {Type::i64}};
+    f.build([](ir::IRBuilder &b) {
+        b.switch_to_block(b.add_block({Type::i32}));
+        b.ret(b.iconst(Type::i64, 0));
+    });
+
+    ir::IRVerifier v;
+    v.visit_function(*f.fn);
+    REQUIRE_FALSE(v.errs.empty());
+    CHECK(v.errs[0].to_string() == "entry block param 0 is i32, signature says i64");
+}
+
+TEST_CASE("frontend set_srcloc forwards to the IR builder", "[verifier][srcloc][frontend]") {
+    ir::IRModule irm;
+    auto &fn = *irm.get(irm.declare("f", Type::i64, {Type::i64}));
+    {
+        ir::IRBuilder b{fn};
+        frontend::FunctionBuilder f{b};
+        const auto e = f.add_block(std::array{Type::i64});
+        f.switch_to_block(e);
+        f.seal_block(e);
+        f.set_srcloc(9);
+        b.ret(b.iadd_imm(b.param(0), 1));
+        b.finalise();
+    }
+    CHECK(fn.srclocs.size() == fn.insts.size());
+    CHECK(std::ranges::all_of(fn.srclocs, [](const uint32_t l) { return l == 9; }));
 }

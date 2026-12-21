@@ -408,7 +408,7 @@ TEST_CASE( "context compile reports verifier errors", "[abi][isa][verifier]" )
     const auto       r = ctx.compile( isa );
     REQUIRE_FALSE( r.has_value( ) );
     CHECK( r.error( ).kind == codegen::CodegenError::Kind::Verifier );
-    CHECK( r.error( ).messages == std::vector< std::string > { "ret: value type is i8, the function's signature wants i64" } );
+    CHECK( r.error( ).messages == std::vector< std::string > { "block0, inst 1 (ret v0): ret: value type is i8, the function's signature wants i64" } );
     REQUIRE( ctx.error( ) != nullptr );
     CHECK( ctx.error( )->kind == codegen::CodegenError::Kind::Verifier );
     CHECK( ctx.compiled( ) == nullptr );

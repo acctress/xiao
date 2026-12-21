@@ -320,16 +320,18 @@ TEST_CASE( "builder select records condition then both values", "[ir][builder]" 
     CHECK( ops_of( fn, def_of( fn, s ) ) == U { 0, 1, 2 } );
 }
 
-TEST_CASE( "builder iconst stores the immediate verbatim", "[ir][builder]" )
+TEST_CASE( "builder iconst masks the immediate to the type width", "[ir][builder]" )
 {
-    const auto [ ty, imm ] = GENERATE( values< std::pair< Type, uint64_t > >( {
-        {Type::i64,                     0},
-        {Type::i64,       ~uint64_t { 0 }},
-        {Type::i64, 0x8000000000000000ull},
-        { Type::i8,                   300},
-        {Type::i16,               0x12345},
-        {Type::i32,         0xFFFFFFFFull},
-        {Type::ptr, 0xDEADBEEFCAFEBABEull},
+    const auto [ ty, imm, want ] = GENERATE( values< std::tuple< Type, uint64_t, uint64_t > >( {
+        { Type::i64, 0, 0 },
+        { Type::i64, ~uint64_t { 0 }, ~uint64_t { 0 } },
+        { Type::i64, 0x8000000000000000ull, 0x8000000000000000ull },
+        { Type::i8, 300, 44 },
+        { Type::i8, ~uint64_t { 0 }, 0xFF },
+        { Type::i16, 0x12345, 0x2345 },
+        { Type::i32, 0xFFFFFFFFull, 0xFFFFFFFFull },
+        { Type::i32, ~uint64_t { 0 }, 0xFFFFFFFFull },
+        { Type::ptr, 0xDEADBEEFCAFEBABEull, 0xDEADBEEFCAFEBABEull },
     } ) );
     ValueRef k { };
     auto     m  = build( Type::unit, { },
@@ -340,7 +342,7 @@ TEST_CASE( "builder iconst stores the immediate verbatim", "[ir][builder]" )
                         b.ret( );
                     } );
     auto&    fn = m->fn( );
-    CHECK( def_of( fn, k ).imm == imm );
+    CHECK( def_of( fn, k ).imm == want );
     CHECK( def_of( fn, k ).ops_count == 0 );
     CHECK( fn.values[ k.id ].type == ty );
 }

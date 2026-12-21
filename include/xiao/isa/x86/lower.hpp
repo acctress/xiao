@@ -345,9 +345,9 @@ namespace xiao::x86_64
 
         [[nodiscard]] std::optional< int64_t > const_value( const ir::ValueRef ref ) const noexcept
         {
-            const auto def = m_fn->values[ ref.id ].inst;
-            if ( def.id >= m_fn->insts.size( ) || m_fn->insts[ def.id ].op != ir::IROp::iconst ) return std::nullopt;
-            return static_cast< int64_t >( m_fn->insts[ def.id ].imm );
+            const auto [ id ] = m_fn->values[ ref.id ].inst;
+            if (  id >= m_fn->insts.size( ) || m_fn->insts[  id ].op != ir::IROp::iconst ) return std::nullopt;
+            return sext_to( type_of( ref ), static_cast< int64_t >( m_fn->insts[  id ].imm ) );
         }
 
         [[nodiscard]] std::optional< int32_t > const_imm32( const ir::ValueRef ref ) const noexcept

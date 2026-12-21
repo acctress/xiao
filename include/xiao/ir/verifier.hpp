@@ -15,6 +15,19 @@ namespace xiao::ir {
     struct IRVerifier : IRVisitor<IRVerifier> {
         struct Err {
             std::string msg;
+            BlockRef block{~0u};
+            InstRef inst{~0u};
+            std::string context{};
+            uint32_t srcloc{~0u};
+
+            [[nodiscard]] std::string to_string() const {
+                std::string out;
+                if (block.id != ~0u) out += std::format("block{}", block.id);
+                if (inst.id != ~0u) out += std::format(", inst {} ({})", inst.id, context);
+                out += block.id != ~0u ? std::format(": {}", msg) : msg;
+                if (srcloc != ~0u) out += std::format(" [loc {}]", srcloc);
+                return out;
+            }
         };
 
         std::vector<Err> errs;
@@ -52,6 +65,46 @@ namespace xiao::ir {
         }
 
         void on_block_end(IRFunction &fn, IRBlock &block) {
+            const auto first = errs.size();
+            check_block_end(fn, block);
+            const auto last = block.insts_count ? block.insts_offset + block.insts_count - 1 : ~0u;
+            locate(fn, first, block, last);
+        }
+
+        void on_inst(IRFunction &fn, IRBlock &block, IRInst &inst) {
+            const auto first = errs.size();
+            check_inst(fn, block, inst);
+            locate(fn, first, block, static_cast<uint32_t>(&inst - fn.insts.data()));
+        }
+
+    private:
+        std::optional<DomTree> m_dom{};
+        std::vector<uint32_t> m_inst_block{};
+        std::vector<uint32_t> m_param_block{};
+
+        void locate(const IRFunction &fn, const std::size_t first, const IRBlock &block, const uint32_t inst) {
+            for (auto i = first; i < errs.size(); ++i) {
+                auto &e = errs[i];
+                e.block = BlockRef{static_cast<uint32_t>(&block - fn.blocks.data())};
+                if (inst == ~0u) continue;
+                e.inst = InstRef{inst};
+                e.context = inst_text(fn, fn.insts[inst]);
+                if (inst < fn.srclocs.size()) e.srcloc = fn.srclocs[inst];
+            }
+        }
+
+        [[nodiscard]] static std::string inst_text(const IRFunction &fn, const IRInst &inst) {
+            std::string out;
+            if (inst.result.id < fn.values.size() && fn.values[inst.result.id].type != Type::unit)
+                out += std::format("v{} = ", inst.result.id);
+            out += std::format("{}", inst.op);
+            if (inst.op == IROp::iconst) out += std::format(" {}", inst.imm);
+            for (uint16_t i{}; i < inst.ops_count; ++i)
+                out += std::format("{}v{}", i ? ", " : " ", fn.operands[inst.ops_offset + i].id);
+            return out;
+        }
+
+        void check_block_end(IRFunction &fn, IRBlock &block) {
             if (block.insts_count == 0) {
                 errs.push_back({"block is empty, no terminator."});
                 return;
@@ -68,7 +121,7 @@ namespace xiao::ir {
             if (l.op == IROp::br_table) verify_br_table(fn, block, l);
         }
 
-        void on_inst(IRFunction &fn, IRBlock &block, IRInst &inst) {
+        void check_inst(IRFunction &fn, IRBlock &block, IRInst &inst) {
             for (uint16_t i{}; i < inst.ops_count; ++i)
                 if (const auto [id] = fn.operands[inst.ops_offset + i]; id >= fn.values.size()) {
                     errs.push_back(
@@ -175,11 +228,6 @@ namespace xiao::ir {
 
             if (errs.size() == bfr) verify_dominance(fn, static_cast<uint32_t>(&block - fn.blocks.data()), inst);
         }
-
-    private:
-        std::optional<DomTree> m_dom{};
-        std::vector<uint32_t> m_inst_block{};
-        std::vector<uint32_t> m_param_block{};
 
         [[nodiscard]] static Type operand_type(const IRFunction &fn, const IRInst &inst, const uint16_t i) {
             return fn.values[fn.operands[inst.ops_offset + i].id].type;

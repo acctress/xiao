@@ -332,6 +332,32 @@ TEST_CASE( "object module text contains the compiled bytes", "[object]" )
     CHECK( text->relocs.empty( ) );
 }
 
+TEST_CASE( "object module br_table needs no relocations for its table", "[object][br_table]" )
+{
+    Obj         o;
+    const auto  id   = o.declare( "f", Type::i64, { Type::i64 }, Linkage::Export );
+    const auto  code = o.build( id,
+                                []( ir::IRBuilder& b, const Args& a )
+                                {
+                                   std::vector< ir::BlockRef > targets;
+                                   for ( int k { 0 }; k < 8; ++k ) targets.push_back( b.add_block( { } ) );
+                                   const auto dflt = b.add_block( { } );
+                                   b.br_table( a[ 0 ], dflt, targets );
+                                   for ( int k { 0 }; k < 8; ++k )
+                                   {
+                                       b.switch_to_block( targets[ k ] );
+                                       b.ret( b.iconst( Type::i64, static_cast< uint64_t >( k ) ) );
+                                   }
+                                   b.switch_to_block( dflt );
+                                   b.ret( b.iconst( Type::i64, ~uint64_t { 0 } ) );
+                                } );
+    const auto  p    = o.finish( );
+    const auto* text = find_section( p.object( ), ".text" );
+    REQUIRE( text != nullptr );
+    CHECK( text->bytes == code.code );
+    CHECK( text->relocs.empty( ) );
+}
+
 TEST_CASE( "object module chooses a section per data kind", "[object]" )
 {
     Obj        o;

@@ -48,8 +48,24 @@ counts as a breaking change.
 - Calls to variadic functions, such as `printf`. Imports and signatures take a `variadic` flag.
   Windows x64 copies float arguments to the matching integer register, and System V sets `al` to
   the number of XMM registers used
+- `br_table index, default, [targets]`, a jump through an inline table of offsets relative to
+  the table. Out of range indices take the default. `FunctionBuilder::br_table` routes each target
+  through a trampoline so SSA construction can still add block parameters
+- Immediate shortcuts on `IRBuilder`: `iadd_imm`, `isub_imm`, `imul_imm`, `idiv_imm`, `udiv_imm`,
+  `srem_imm`, `urem_imm`, `band_imm`, `bor_imm`, `bxor_imm`, `ishl_imm`, `ushr_imm`, `sshr_imm`,
+  `rotl_imm`, `rotr_imm` and `icmp_imm`, which build the constant at the operand's type, plus
+  `iconst_like` and `i8const` to `i64const`
+- `IRBuilder::set_srcloc` and `FunctionBuilder::set_srcloc` tag every instruction emitted after
+  them with a frontend defined location, kept in `IRFunction::srclocs`. The table stays empty if
+  `set_srcloc` is never called
+- Verifier errors carry the `block`, the `inst`, the printed instruction and its source location.
+  `Err::to_string` formats them as `block3, inst 12 (v7 = iadd v5, v6): msg [loc N]`
 
 ### Changed
+
+- `iconst` masks its value to the type's width, so `iconst( i8, -1 )` stores `0xFF`. The printer
+  still writes narrow constants as signed numbers
+- `CodegenError::messages` from a verifier failure use the located form from `Err::to_string`
 
 - Signature parameters are `ir::AbiParam` instead of `ir::Type`. Lists of `Type` still convert
 - Headers now use `.hpp` and sources `.cpp`. Update includes, for example

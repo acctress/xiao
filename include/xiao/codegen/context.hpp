@@ -47,7 +47,7 @@ namespace xiao::codegen
             if ( !verifier.ok( ) )
             {
                 CodegenError err { .kind = CodegenError::Kind::Verifier };
-                for ( auto& [ msg ] : verifier.errs ) err.messages.push_back( std::move( msg ) );
+                for ( const auto& e : verifier.errs ) err.messages.push_back( e.to_string( ) );
                 m_error = err;
 
                 return std::unexpected( std::move( err ) );

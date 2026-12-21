@@ -78,6 +78,7 @@ namespace xiao::ir
         std::span< GlobalValueData > global_values { };
         std::span< ExtSig >          signatures { };
         std::span< StackSlotData >   stack_slots { };
+        std::span< uint32_t >        srclocs { };
     };
 
     struct BranchArgs
