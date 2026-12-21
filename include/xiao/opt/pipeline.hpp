@@ -3,6 +3,9 @@
 #include <xiao/codegen/flags.hpp>
 #include <xiao/ir/verifier.hpp>
 #include <xiao/opt/editor.hpp>
+
+#include <xiao/opt/passes/constant_folding.hpp>
+
 #include <array>
 #include <expected>
 #include <format>
@@ -19,7 +22,9 @@ namespace xiao::opt
         void ( *run )( FuncEditor& ) { };
     };
 
-    inline constexpr std::array< Pass, 0 > speed_pipeline { };
+    inline constexpr std::array< Pass, 1 > speed_pipeline {
+        Pass { "constant folding", fold_constants }
+    };
 
     [[nodiscard]] inline std::expected< void, std::vector< std::string > > verify_after( ir::IRFunction& fn, const std::string_view pass )
     {
