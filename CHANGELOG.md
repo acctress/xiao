@@ -14,6 +14,8 @@ counts as a breaking change.
 - Redundant load elimination at `OptLevel::O1`: within a block, a load of an address that was just
   loaded or stored reuses that value. xiao has no volatile loads, so read memory that changes on its
   own through a call, or compile that function at `OptLevel::O0`
+- Loop-invariant code motion at `OptLevel::O1`: a pure computation whose operands don't change in a
+  loop runs once before it. Constants, integer compares, loads and divisions stay in the loop
 
 ## [0.3.0] - 2026-12-22
 

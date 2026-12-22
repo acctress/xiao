@@ -1,6 +1,7 @@
 #pragma once
 
 #include <xiao/ir/function.hpp>
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -86,6 +87,18 @@ namespace xiao::ir
 
         [[nodiscard]] uint32_t idom( const uint32_t b ) const noexcept
         { return m_idom[ b ]; }
+
+        [[nodiscard]] std::vector< uint32_t > order( ) const
+        {
+            std::vector< uint32_t > out( std::ranges::count_if( m_rpo,
+                                                                []( const uint32_t r )
+                                                                {
+                                                                    return r != 0;
+                                                                } ) );
+            for ( uint32_t b { }; b < m_rpo.size( ); ++b )
+                if ( m_rpo[ b ] != 0 ) out[ m_rpo[ b ] - 1 ] = b;
+            return out;
+        }
 
         [[nodiscard]] bool block_dominates( const uint32_t a, uint32_t b ) const noexcept
         {
