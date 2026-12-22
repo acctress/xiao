@@ -21,6 +21,9 @@ libraries (variadic functions, `sret` and `byval` structs), jump tables, traps, 
 the IR that can be printed and read back. [`examples/`](examples) has a program that parses text
 IR and runs it.
 
+An optional optimizer folds constants, merges repeated computations and removes dead code before
+lowering. It is off by default; see [Optimization](#optimization).
+
 ## Example
 
 ```cpp
@@ -54,6 +57,17 @@ int main( )
 }
 ```
 
+## Optimization
+
+Set `opt_level` in the flags to optimize each function before it is compiled:
+
+```cpp
+const auto isa = isa::lookup_host( codegen::Flags { .opt_level = codegen::OptLevel::O1 } );
+```
+
+At `O1`, `Context::compile` edits the function you give it. The default, `O0`, leaves it as
+built. [`examples/optimise`](examples/optimise) prints a function before and after.
+
 ## Building
 
 Header-only: add `include/` to your include path. To build and run the tests:
@@ -66,12 +80,14 @@ The tests also build and run each program in `examples/`; pass `-DXIAO_EXAMPLES=
 
 Presets: `clang-debug`, `clang-release`, `gcc-debug`, `gcc-release` and `consumer` (library only,
 no downloads). Tests fetch Catch2 and Zydis; pass `-DXIAO_DISASM=OFF` to skip Zydis.
+`-DXIAO_BENCH=ON` builds the `xiao_bench` benchmarks.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `include/xiao/ir` | IR, builder, verifier, printer |
+| `include/xiao/opt` | Optimizer passes |
 | `include/xiao/codegen` | Target-independent code generation |
 | `include/xiao/isa/x86` | x86-64 lowering, encoding and ABIs |
 | `include/xiao/regalloc` | Register allocator |
@@ -80,9 +96,9 @@ no downloads). Tests fetch Catch2 and Zydis; pass `-DXIAO_DISASM=OFF` to skip Zy
 | `include/xiao-object` | COFF object module |
 | `include/xiao-frontend` | SSA construction from variables |
 | `include/xiao-reader` | Text IR reader |
-| `include/xiao-reader` | Text IR reader |
 | `include/xiao-disasm` | Optional Zydis disassembler |
 | `examples` | Runnable examples, built and run with the tests |
+| `bench` | Optimizer benchmarks |
 
 ## Status
 
@@ -91,9 +107,11 @@ defining variadic functions, multiple return values, `fma` and float rounding, a
 ELF/Mach-O, TLS and unwind info. See the [changelog](CHANGELOG.md).
 
 xiao follows [SemVer](https://semver.org): while `0.x`, breaking changes land only in minor
-releases. The stable API is the IR builder and module, `Context`, `isa::lookup_host`, the
-`Module` interface, `JITModule`, `ObjectModule`, `FunctionBuilder`, `AbiParam`, the `IRBuilder`
-`_imm` shortcuts, and `reader::parse_module` / `reader::define_all`. Anything under `isa/x86`, `regalloc`, `support` or a `detail` namespace is internal.
+releases. The stable API is the IR builder and module, `Context`, `isa::lookup_host`,
+`codegen::OptLevel`, `Flags::opt_level`, the `Module` interface, `JITModule`, `ObjectModule`,
+`FunctionBuilder`, `AbiParam`, the `IRBuilder` `_imm` shortcuts, and `reader::parse_module` /
+`reader::define_all`. Anything under `isa/x86`, `regalloc`, `opt`, `support` or a `detail`
+namespace is internal.
 
 ## License
 
