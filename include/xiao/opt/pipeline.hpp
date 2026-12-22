@@ -7,6 +7,7 @@
 #include <xiao/opt/passes/constant_folding.hpp>
 #include <xiao/opt/passes/dead_code_elim.hpp>
 #include <xiao/opt/passes/global_value_numbering.hpp>
+#include <xiao/opt/passes/loop_invariant_motion.hpp>
 #include <xiao/opt/passes/redundant_load_elim.hpp>
 #include <xiao/opt/passes/strength_reduction.hpp>
 
@@ -70,6 +71,7 @@ namespace xiao::opt
                     {        "strength reduction",           reduce_strength},
                     {    "global value numbering",             number_values},
                     {"redundant load elimination", eliminate_redundant_loads},
+                    {     "loop invariant motion",          hoist_invariants},
                     {     "dead code elimination",       eliminate_dead_code},
                 };
                 return run_passes( fn, passes, flags.enable_verifier );
