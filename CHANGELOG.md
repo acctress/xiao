@@ -7,6 +7,11 @@ counts as a breaking change.
 
 ## [Unreleased]
 
+### Added
+
+- Strength reduction at `OptLevel::O1`: integer multiplication, division and remainder by a power of
+  two become shifts and masks
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

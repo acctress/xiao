@@ -168,3 +168,35 @@ TEST_CASE( "jit runs optimised code", "[opt][pipeline]" )
     CHECK( j.irm.get( ir::FunctionRef { 0 } )->blocks.size( ) == 3 );
     CHECK( j.unoptimised[ 0 ]->blocks.size( ) == 4 );
 }
+
+TEST_CASE( "editor inserts and moves instructions", "[opt][editor]" )
+{
+    ir::IRModule m;
+    auto&        fn = *m.get( m.declare( "f", Type::i64, { Type::i64 } ) );
+    ValueRef     product { };
+    {
+        ir::IRBuilder b { fn };
+        const auto    entry = b.add_block( { Type::i64 } );
+        const auto    exit  = b.add_block( );
+        b.switch_to_block( entry );
+        b.br( exit );
+        b.switch_to_block( exit );
+        product = b.imul( b.param( 0 ), b.param( 0 ) );
+        b.ret( product );
+        b.finalise( );
+    }
+
+    opt::FuncEditor ed { fn };
+    const auto      jump = fn.blocks[ 0 ].insts_offset;
+    const auto      mul  = def_of( fn, product );
+    const auto      five = ed.insert_before( jump, { .op = ir::IROp::iconst, .imm = 5 }, Type::i64 );
+    const auto      sum  = ed.insert_before( jump, { .op = ir::IROp::iadd }, Type::i64, { fn.block_params[ 0 ], five } );
+    CHECK( ed.constant( five ) == 5 );
+    ed.move_before( mul, jump );
+    fn.operands[ fn.insts[ mul ].ops_offset + 1 ] = sum;
+    ed.commit( );
+
+    CHECK( verify( fn ).empty( ) );
+    CHECK( fn.values[ product.id ].inst.id == 2 );
+    CHECK( print_fn( m, fn ) == "define @f(%v0: i64) -> i64 {\nblock0:\n    %v5 = iadd %v0, 5\n    %v2 = imul %v0, %v5\n    jump block1\n\nblock1:\n    return %v2\n}\n" );
+}
