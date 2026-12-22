@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cassert>
 #include <optional>
 #include <span>
@@ -70,12 +71,7 @@ namespace xiao::x86_64
                 reserve_edges( fn, i );
             }
 
-            m_needs_reg.assign( fn.values.size( ), false );
-            for ( const auto& inst : fn.insts )
-                for ( uint16_t i { 0 }; i < inst.ops_count; ++i )
-                    if ( !fold_operand( inst, i ) ) m_needs_reg[ fn.operands[ inst.ops_offset + i ].id ] = true;
-
-            find_fused_compares( fn );
+            plan_merges( fn );
 
             visit_function( fn );
 
@@ -116,6 +112,10 @@ namespace xiao::x86_64
         void on_inst( ir::IRFunction&, ir::IRBlock& block, ir::IRInst& inst )
         {
             using enum ir::IROp;
+            const auto idx = static_cast< uint32_t >( &inst - m_fn->insts.data( ) );
+            if ( m_skip[ idx ] ) return;
+
+            m_at = m_block_of[ idx ];
             switch ( inst.op )
             {
                 case iconst: lower_iconst( inst ); break;
@@ -214,6 +214,21 @@ namespace xiao::x86_64
             BlockId                         target_id { };
         };
 
+        struct Address
+        {
+            std::optional< ir::ValueRef > base { };
+            std::optional< ir::ValueRef > index { };
+            uint8_t                       scale { };
+            int64_t                       disp { };
+            std::optional< int32_t >      slot { };
+        };
+
+        struct Compare
+        {
+            const ir::IRInst* inst { };
+            bool              negate { };
+        };
+
         template < typename B, typename W, typename L, typename Q >
         struct Sized
         {
@@ -235,8 +250,12 @@ namespace xiao::x86_64
         std::vector< BlockId >                                   m_term_succs { };
         std::vector< PendingEdge >                               m_pending_edges { };
         std::vector< std::vector< std::optional< BlockId > > >   m_edges { };
-        std::vector< bool >                                      m_needs_reg { };
-        std::vector< bool >                                      m_fused { };
+        std::vector< uint32_t >                                  m_uses { };
+        std::vector< uint32_t >                                  m_merge_uses { };
+        std::vector< uint32_t >                                  m_reg_uses { };
+        std::vector< uint32_t >                                  m_block_of { };
+        std::vector< bool >                                      m_skip { };
+        uint32_t                                                 m_at { };
         std::vector< uint32_t >                                  m_pred_count { };
         uint32_t                                                 m_vreg_c { };
         uint32_t                                                 m_cur_block { };
@@ -434,8 +453,6 @@ namespace xiao::x86_64
 
         void lower_iconst( const ir::IRInst& inst )
         {
-            if ( !m_needs_reg[ inst.result.id ] ) return;
-
             m_builder.push( inst::MovImm {
                 .dst = reg_for( inst.result ),
                 .imm = static_cast< int64_t >( inst.imm ),
@@ -464,6 +481,15 @@ namespace xiao::x86_64
 
             if ( const auto imm { imm_rhs ? imm_rhs : imm_lhs } )
             {
+                if ( *imm == 3 || *imm == 5 || *imm == 9 )
+                {
+                    const auto src = reg_for( operand( inst, imm_lhs ? 1 : 0 ) );
+                    m_builder.push( inst::leaq_rm {
+                        .dst = dst,
+                        .src = AddressMode { .base = src, .index = src, .scale = static_cast< uint8_t >( std::countr_zero( static_cast< uint32_t >( *imm - 1 ) ) ) } } );
+                    return;
+                }
+
                 const GprMem src { reg_for( operand( inst, imm_lhs ? 1 : 0 ) ) };
                 if ( fits_i8( *imm ) ) m_builder.push( inst::imulq_rmi8 { dst, src, static_cast< int8_t >( *imm ) } );
                 else
@@ -492,31 +518,291 @@ namespace xiao::x86_64
             m_builder.push( inst::ret { } );
         }
 
-        void find_fused_compares( const ir::IRFunction& fn )
+        [[nodiscard]] const ir::IRInst* local_def( const ir::ValueRef ref ) const noexcept
         {
-            std::vector< uint32_t > uses( fn.values.size( ), 0 );
-            for ( const auto& inst : fn.insts )
-                for ( uint16_t i { 0 }; i < inst.ops_count; ++i ) ++uses[ fn.operands[ inst.ops_offset + i ].id ];
+            const auto def = m_fn->values[ ref.id ].inst.id;
+            return def < m_fn->insts.size( ) && m_block_of[ def ] == m_at ? &m_fn->insts[ def ] : nullptr;
+        }
 
-            m_fused.assign( fn.values.size( ), false );
-            for ( const auto& b : fn.blocks )
+        [[nodiscard]] const ir::IRInst* mergeable_def( const ir::ValueRef ref ) const noexcept
+        { return m_merge_uses[ ref.id ] == m_uses[ ref.id ] ? local_def( ref ) : nullptr; }
+
+        [[nodiscard]] const ir::IRInst* single_use_def( const ir::ValueRef ref ) const noexcept
+        { return m_uses[ ref.id ] == 1 ? local_def( ref ) : nullptr; }
+
+        [[nodiscard]] std::optional< std::pair< ir::ValueRef, int64_t > > split_offset( const ir::IRInst& def ) const noexcept
+        {
+            if ( def.op != ir::IROp::iadd && def.op != ir::IROp::isub ) return std::nullopt;
+            if ( const auto rhs = const_imm32( operand( def, 1 ) ) )
+                return std::pair { operand( def, 0 ), def.op == ir::IROp::iadd ? int64_t { *rhs } : -int64_t { *rhs } };
+            if ( const auto lhs = const_imm32( operand( def, 0 ) ); lhs && def.op == ir::IROp::iadd )
+                return std::pair { operand( def, 1 ), int64_t { *lhs } };
+            return std::nullopt;
+        }
+
+        [[nodiscard]] static bool add_disp( Address& addr, const int64_t offset ) noexcept
+        {
+            const auto disp = addr.disp + offset;
+            if ( disp < INT32_MIN || disp > INT32_MAX ) return false;
+            addr.disp = disp;
+            return true;
+        }
+
+        void set_base( Address& addr, ir::ValueRef ref ) const noexcept
+        {
+            for ( const auto* def = single_use_def( ref ); def; def = single_use_def( ref ) )
             {
-                if ( b.insts_count == 0 ) continue;
+                const auto split = split_offset( *def );
+                if ( !split || !add_disp( addr, split->second ) ) break;
+                ref = split->first;
+            }
 
-                const auto& term = fn.insts[ b.insts_offset + b.insts_count - 1 ];
-                if ( term.op != ir::IROp::brif ) continue;
+            if ( const auto id = m_fn->values[ ref.id ].inst.id; id < m_fn->insts.size( ) && m_fn->insts[ id ].op == ir::IROp::stack_addr )
+                if ( const auto& def = m_fn->insts[ id ]; add_disp( addr, ir::slot_offset( def ) ) )
+                {
+                    addr.slot = static_cast< int32_t >( ir::slot_of( def ).id );
+                    return;
+                }
 
-                const auto [ id ] = fn.operands[ term.ops_offset ];
-                const auto def    = fn.values[ id ].inst.id;
-                if ( def < b.insts_offset || def >= b.insts_offset + b.insts_count ) continue;
-                if ( fn.insts[ def ].op != ir::IROp::icmp || uses[ id ] != 1 ) continue;
+            addr.base = ref;
+        }
 
-                m_fused[ id ] = true;
+        [[nodiscard]] bool set_scaled_index( Address& addr, const ir::ValueRef ref ) const noexcept
+        {
+            const auto* def = local_def( ref );
+            if ( !def || ( def->op != ir::IROp::ishl && def->op != ir::IROp::imul ) ) return false;
+
+            const auto by = const_value( operand( *def, 1 ) );
+            if ( !by ) return false;
+
+            if ( def->op == ir::IROp::ishl && *by >= 1 && *by <= 3 ) addr.scale = static_cast< uint8_t >( *by );
+            else if ( def->op == ir::IROp::imul && ( *by == 2 || *by == 4 || *by == 8 ) )
+                addr.scale = static_cast< uint8_t >( std::countr_zero( static_cast< uint64_t >( *by ) ) );
+            else
+                return false;
+
+            addr.index = operand( *def, 0 );
+            if ( const auto* inner = single_use_def( *addr.index ) )
+                if ( const auto split = split_offset( *inner ); split && add_disp( addr, split->second * ( int64_t { 1 } << addr.scale ) ) )
+                    addr.index = split->first;
+            return true;
+        }
+
+        [[nodiscard]] Address match_address( ir::ValueRef ref, const int32_t offset ) const noexcept
+        {
+            Address addr { .disp = offset };
+
+            for ( const auto* def = mergeable_def( ref ); def; def = local_def( ref ) )
+            {
+                if ( const auto split = split_offset( *def ) )
+                {
+                    if ( !add_disp( addr, split->second ) ) break;
+                    ref = split->first;
+                    continue;
+                }
+                if ( def->op != ir::IROp::iadd ) break;
+
+                const auto lhs = operand( *def, 0 );
+                const auto rhs = operand( *def, 1 );
+                if ( set_scaled_index( addr, rhs ) ) set_base( addr, lhs );
+                else if ( set_scaled_index( addr, lhs ) )
+                    set_base( addr, rhs );
+                else
+                {
+                    addr.index = rhs;
+                    set_base( addr, lhs );
+                }
+                return addr;
+            }
+
+            set_base( addr, ref );
+            return addr;
+        }
+
+        [[nodiscard]] AddressMode address_mode( const ir::ValueRef ref, const int32_t offset ) const noexcept
+        {
+            const auto  addr = match_address( ref, offset );
+            AddressMode mode { .disp = static_cast< int32_t >( addr.disp ) };
+            if ( addr.slot ) mode = stack_slot( *addr.slot, mode.disp );
+            else
+                mode.base = reg_for( *addr.base );
+            if ( addr.index )
+            {
+                mode.index = reg_for( *addr.index );
+                mode.scale = addr.scale;
+            }
+            return mode;
+        }
+
+        [[nodiscard]] std::optional< int32_t > store_imm( const ir::IRInst& inst ) const noexcept
+        {
+            const auto value = operand( inst, 0 );
+            const auto ty    = type_of( value );
+            return ir::is_float( ty ) ? std::nullopt : cmp_imm( ty, value );
+        }
+
+        [[nodiscard]] static bool is_single_flag( const ir::IRInst& inst ) noexcept
+        {
+            const auto cc = ir::float_cc( inst );
+            return cc != ir::FloatCC::eq && cc != ir::FloatCC::ne;
+        }
+
+        [[nodiscard]] static bool is_compare( const ir::IRInst* inst ) noexcept
+        { return inst && ( inst->op == ir::IROp::icmp || ( inst->op == ir::IROp::fcmp && is_single_flag( *inst ) ) ); }
+
+        [[nodiscard]] bool is_zero_test( const ir::IRInst& inst ) const noexcept
+        {
+            return inst.op == ir::IROp::icmp && ( inst.cc == ir::ICmpCC::eq || inst.cc == ir::ICmpCC::ne )
+                && const_value( operand( inst, 1 ) ) == 0;
+        }
+
+        [[nodiscard]] Compare match_compare( const ir::ValueRef cond ) const noexcept
+        {
+            Compare out { .inst = mergeable_def( cond ) };
+            if ( !is_compare( out.inst ) ) return { };
+
+            while ( is_zero_test( *out.inst ) )
+            {
+                const auto* inner = single_use_def( operand( *out.inst, 0 ) );
+                if ( inner && inner->op == ir::IROp::uextend ) inner = single_use_def( operand( *inner, 0 ) );
+                if ( !is_compare( inner ) ) break;
+                out.negate ^= out.inst->cc == ir::ICmpCC::eq;
+                out.inst = inner;
+            }
+            return out;
+        }
+
+        [[nodiscard]] const ir::IRInst* tested_and( const ir::IRInst& cmp ) const noexcept
+        {
+            if ( !is_zero_test( cmp ) ) return nullptr;
+            const auto* def = single_use_def( operand( cmp, 0 ) );
+            return def && def->op == ir::IROp::band ? def : nullptr;
+        }
+
+        template < typename F >
+        void for_each_folded_reg( const ir::IRInst& inst, F&& f ) const
+        {
+            for ( uint16_t i { 0 }; i < inst.ops_count; ++i )
+                if ( !fold_operand( inst, i ) ) f( operand( inst, i ) );
+        }
+
+        template < typename F >
+        void for_each_compare_reg( const ir::IRInst& cmp, F&& f ) const
+        {
+            const auto* masked = tested_and( cmp );
+            for_each_folded_reg( masked ? *masked : cmp, f );
+        }
+
+        template < typename F >
+        void for_each_cond_reg( const ir::ValueRef cond, F&& f ) const
+        {
+            if ( const auto cmp = match_compare( cond ); cmp.inst ) for_each_compare_reg( *cmp.inst, f );
+            else
+                f( cond );
+        }
+
+        template < typename F >
+        void for_each_address_reg( const ir::ValueRef ref, const int32_t offset, F&& f ) const
+        {
+            const auto addr = match_address( ref, offset );
+            if ( addr.base ) f( *addr.base );
+            if ( addr.index ) f( *addr.index );
+        }
+
+        template < typename F >
+        void for_each_reg_use( const ir::IRInst& inst, F&& f ) const
+        {
+            using enum ir::IROp;
+            switch ( inst.op )
+            {
+                case load: for_each_address_reg( operand( inst, 0 ), ir::mem_offset( inst ), f ); break;
+                case store:
+                    if ( !store_imm( inst ) ) f( operand( inst, 0 ) );
+                    for_each_address_reg( operand( inst, 1 ), ir::mem_offset( inst ), f );
+                    break;
+                case icmp: for_each_compare_reg( inst, f ); break;
+                case brif:
+                case select:
+                case trapz:
+                case trapnz:
+                    for_each_cond_reg( operand( inst, 0 ), f );
+                    for ( uint16_t i { 1 }; i < inst.ops_count; ++i ) f( operand( inst, i ) );
+                    break;
+                default: for_each_folded_reg( inst, f ); break;
+            }
+        }
+
+        [[nodiscard]] static std::optional< uint16_t > merge_operand( const ir::IROp op ) noexcept
+        {
+            using enum ir::IROp;
+            switch ( op )
+            {
+                case load:
+                case brif:
+                case select:
+                case trapz:
+                case trapnz: return 0;
+                case store: return 1;
+                default: return std::nullopt;
+            }
+        }
+
+        void plan_merges( const ir::IRFunction& fn )
+        {
+            m_uses.assign( fn.values.size( ), 0 );
+            m_merge_uses.assign( fn.values.size( ), 0 );
+            m_reg_uses.assign( fn.values.size( ), 0 );
+            m_block_of.assign( fn.insts.size( ), ~0u );
+            m_skip.assign( fn.insts.size( ), false );
+
+            for ( uint32_t b { 0 }; b < fn.blocks.size( ); ++b )
+            {
+                m_at = b;
+                for ( auto i = fn.blocks[ b ].insts_offset; i < fn.blocks[ b ].insts_offset + fn.blocks[ b ].insts_count; ++i )
+                {
+                    const auto& inst = fn.insts[ i ];
+                    m_block_of[ i ]  = b;
+                    for ( uint16_t k { 0 }; k < inst.ops_count; ++k ) ++m_uses[ operand( inst, k ).id ];
+                    if ( const auto k = merge_operand( inst.op ); k && local_def( operand( inst, *k ) ) ) ++m_merge_uses[ operand( inst, *k ).id ];
+                }
+            }
+
+            const auto visit_uses = [ & ]( const uint32_t i, auto&& f )
+            {
+                m_at = m_block_of[ i ];
+                for_each_reg_use( fn.insts[ i ], f );
+            };
+
+            std::vector< uint32_t > work;
+            for ( uint32_t i { 0 }; i < fn.insts.size( ); ++i )
+                if ( m_block_of[ i ] != ~0u ) visit_uses( i, [ & ]( const ir::ValueRef v ) { ++m_reg_uses[ v.id ]; } );
+
+            const auto unneeded = [ & ]( const uint32_t i )
+            {
+                return i < fn.insts.size( ) && m_block_of[ i ] != ~0u && is_pure( fn.insts[ i ].op )
+                    && m_reg_uses[ fn.insts[ i ].result.id ] == 0;
+            };
+
+            for ( uint32_t i { 0 }; i < fn.insts.size( ); ++i )
+                if ( unneeded( i ) ) work.push_back( i );
+
+            while ( !work.empty( ) )
+            {
+                const auto i = work.back( );
+                work.pop_back( );
+                m_skip[ i ] = true;
+                visit_uses( i,
+                            [ & ]( const ir::ValueRef v )
+                            {
+                                if ( --m_reg_uses[ v.id ] == 0 && unneeded( fn.values[ v.id ].inst.id ) ) work.push_back( fn.values[ v.id ].inst.id );
+                            } );
             }
         }
 
         void push_cmp_imm( const Reg r, const ir::Type ty, const int32_t imm )
         {
+            if ( imm == 0 ) return push_test( r, ty );
+
             const GprMem dst { r };
             switch ( ir::bit_width( ty ) )
             {
@@ -538,9 +824,68 @@ namespace xiao::x86_64
             }
         }
 
+        void push_test_and( const ir::IRInst& masked, const ir::Type ty )
+        {
+            using ByReg = Sized< inst::testb_mr, inst::testw_mr, inst::testl_mr, inst::testq_mr >;
+
+            const auto imm_rhs = fold_operand( masked, 1 );
+            const auto imm     = imm_rhs ? imm_rhs : fold_operand( masked, 0 );
+            const auto lhs     = GprMem { reg_for( operand( masked, imm && !imm_rhs ? 1 : 0 ) ) };
+            if ( !imm ) return push_sized< ByReg >( ty, lhs, reg_for( operand( masked, 1 ) ) );
+
+            switch ( ir::bit_width( ty ) )
+            {
+                case 8: m_builder.push( inst::testb_mi8 { lhs, static_cast< int8_t >( *imm ) } ); break;
+                case 16: m_builder.push( inst::testw_mi16 { lhs, static_cast< int16_t >( *imm ) } ); break;
+                case 32: m_builder.push( inst::testl_mi32 { lhs, *imm } ); break;
+                default: m_builder.push( inst::testq_mi32 { lhs, *imm } ); break;
+            }
+        }
+
+        [[nodiscard]] static CC invert( const CC cc ) noexcept
+        {
+            switch ( cc )
+            {
+                case CC::E: return CC::NE;
+                case CC::NE: return CC::E;
+                case CC::L: return CC::GE;
+                case CC::LE: return CC::G;
+                case CC::G: return CC::LE;
+                case CC::GE: return CC::L;
+                case CC::B: return CC::AE;
+                case CC::BE: return CC::A;
+                case CC::A: return CC::BE;
+                case CC::AE: return CC::B;
+                case CC::O: return CC::NO;
+                case CC::NO: return CC::O;
+                case CC::P: return CC::NP;
+                case CC::NP: return CC::P;
+            }
+            std::unreachable( );
+        }
+
+        [[nodiscard]] CC emit_cond( const ir::ValueRef cond )
+        {
+            const auto cmp = match_compare( cond );
+            if ( !cmp.inst )
+            {
+                push_test( reg_for( cond ), type_of( cond ) );
+                return CC::NE;
+            }
+
+            const auto cc = cmp.inst->op == ir::IROp::icmp ? emit_cmp( *cmp.inst ) : emit_fcmp( *cmp.inst );
+            return cmp.negate ? invert( cc ) : cc;
+        }
+
         CC emit_cmp( const ir::IRInst& inst )
         {
             const auto ty = type_of( operand( inst, 0 ) );
+
+            if ( const auto* masked = tested_and( inst ) )
+            {
+                push_test_and( *masked, ty );
+                return icmp_cc( inst.cc );
+            }
 
             if ( const auto imm = fold_operand( inst, 1 ) )
             {
@@ -560,8 +905,6 @@ namespace xiao::x86_64
 
         void lower_icmp( const ir::IRInst& inst )
         {
-            if ( m_fused[ inst.result.id ] ) return;
-
             const auto dst = reg_for( inst.result );
             const auto cc  = emit_cmp( inst );
             m_builder.push( inst::setcc_m8 { GprMem { dst }, cc } );
@@ -635,10 +978,7 @@ namespace xiao::x86_64
                                                  .target_id = m_block_map[ id ] } );
             }
 
-            auto cc = CC::NE;
-            if ( m_fused[ cond.id ] ) cc = emit_cmp( m_fn->insts[ m_fn->values[ cond.id ].inst.id ] );
-            else
-                push_test( reg_for( cond ), type_of( cond ) );
+            const auto cc = emit_cond( cond );
             m_builder.push( inst::Jcc { .cc = cc, .taken = targets[ 0 ], .not_taken = targets[ 1 ] } );
 
             m_term_succs.push_back( targets[ 0 ] );
@@ -717,9 +1057,7 @@ namespace xiao::x86_64
         void lower_load( const ir::IRInst& inst )
         {
             const auto   dst = reg_for( inst.result );
-            const GprMem mem {
-                AddressMode { .base = reg_for( operand( inst, 0 ) ), .disp = ir::mem_offset( inst ) }
-            };
+            const GprMem mem { address_mode( operand( inst, 0 ), ir::mem_offset( inst ) ) };
 
             push_load( dst, mem, type_of( inst.result ) );
         }
@@ -727,9 +1065,19 @@ namespace xiao::x86_64
         void lower_store( const ir::IRInst& inst )
         {
             const auto   src = reg_for( operand( inst, 0 ) );
-            const GprMem mem {
-                AddressMode { .base = reg_for( operand( inst, 1 ) ), .disp = ir::mem_offset( inst ) }
-            };
+            const GprMem mem { address_mode( operand( inst, 1 ), ir::mem_offset( inst ) ) };
+
+            if ( const auto imm = store_imm( inst ) )
+            {
+                switch ( ir::bit_width( type_of( operand( inst, 0 ) ) ) )
+                {
+                    case 8: m_builder.push( inst::movb_mi8 { mem, static_cast< int8_t >( *imm ) } ); break;
+                    case 16: m_builder.push( inst::movw_mi16 { mem, static_cast< int16_t >( *imm ) } ); break;
+                    case 32: m_builder.push( inst::movl_mi32 { mem, *imm } ); break;
+                    default: m_builder.push( inst::movq_mi32 { mem, *imm } ); break;
+                }
+                return;
+            }
 
             if ( const auto ty = type_of( operand( inst, 0 ) ); ir::is_float( ty ) )
             {
@@ -1043,8 +1391,8 @@ namespace xiao::x86_64
 
         void lower_trap_if( const ir::IRInst& inst, const CC cc )
         {
-            push_test( reg_for( operand( inst, 0 ) ), type_of( operand( inst, 0 ) ) );
-            m_builder.push( inst::TrapIf { .cc = cc, .code = ir::trap_code( inst ) } );
+            const auto taken = emit_cond( operand( inst, 0 ) );
+            m_builder.push( inst::TrapIf { .cc = cc == CC::NE ? taken : invert( taken ), .code = ir::trap_code( inst ) } );
         }
 
         [[nodiscard]] Reg temp_float( ) noexcept
@@ -1122,10 +1470,9 @@ namespace xiao::x86_64
                 m_builder.push( inst::ucomiss { a, XmmMem { b } } );
         }
 
-        void lower_fcmp( const ir::IRInst& inst )
+        CC emit_fcmp( const ir::IRInst& inst )
         {
             using enum ir::FloatCC;
-            const auto dst = reg_for( inst.result );
             const auto ty  = type_of( operand( inst, 0 ) );
             auto       a   = reg_for( operand( inst, 0 ) );
             auto       b   = reg_for( operand( inst, 1 ) );
@@ -1165,7 +1512,16 @@ namespace xiao::x86_64
             if ( swap ) std::swap( a, b );
 
             push_ucomis( a, b, ty );
-            m_builder.push( inst::setcc_m8 { GprMem { dst }, x } );
+            return x;
+        }
+
+        void lower_fcmp( const ir::IRInst& inst )
+        {
+            using enum ir::FloatCC;
+            const auto dst = reg_for( inst.result );
+            const auto cc  = ir::float_cc( inst );
+
+            m_builder.push( inst::setcc_m8 { GprMem { dst }, emit_fcmp( inst ) } );
             if ( cc == eq || cc == ne )
             {
                 const auto t = temp( );
@@ -1280,13 +1636,21 @@ namespace xiao::x86_64
         {
             const auto dst = reg_for( inst.result );
             mov( dst, reg_for( operand( inst, 2 ) ) );
-            push_test( reg_for( operand( inst, 0 ) ), type_of( operand( inst, 0 ) ) );
+            const auto cc = emit_cond( operand( inst, 0 ) );
             if ( dst.rc( ) == RegClass::Float )
             {
-                m_builder.push( inst::XmmCmove { .cc = CC::NE, .dst = dst, .src = reg_for( operand( inst, 1 ) ) } );
+                m_builder.push( inst::XmmCmove { .cc = cc, .dst = dst, .src = reg_for( operand( inst, 1 ) ) } );
                 return;
             }
-            m_builder.push( inst::cmovq_rm { dst, GprMem { reg_for( operand( inst, 1 ) ) }, CC::NE } );
+            m_builder.push( inst::cmovq_rm { dst, GprMem { reg_for( operand( inst, 1 ) ) }, cc } );
+        }
+
+        [[nodiscard]] bool is_zero_extended( const ir::ValueRef ref ) const noexcept
+        {
+            const auto id = m_fn->values[ ref.id ].inst.id;
+            if ( id >= m_fn->insts.size( ) ) return false;
+            const auto op = m_fn->insts[ id ].op;
+            return op == ir::IROp::icmp || op == ir::IROp::fcmp || op == ir::IROp::load;
         }
 
         void lower_extend( const ir::IRInst& inst, const bool is_signed )
@@ -1294,6 +1658,8 @@ namespace xiao::x86_64
             const auto   dst = reg_for( inst.result );
             const auto   reg = reg_for( operand( inst, 0 ) );
             const GprMem src { reg };
+
+            if ( !is_signed && is_zero_extended( operand( inst, 0 ) ) ) return mov( dst, reg );
 
             switch ( ir::bit_width( type_of( operand( inst, 0 ) ) ) )
             {
