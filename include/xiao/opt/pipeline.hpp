@@ -8,12 +8,12 @@
 #include <xiao/opt/passes/dead_code_elim.hpp>
 #include <xiao/opt/passes/global_value_numbering.hpp>
 
-#include <array>
 #include <expected>
 #include <format>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace xiao::opt
@@ -22,12 +22,6 @@ namespace xiao::opt
     {
         std::string_view name { };
         void ( *run )( FuncEditor& ) { };
-    };
-
-    inline constexpr std::array speed_pipeline {
-        Pass { "constant folding", fold_constants },
-        Pass { "global value numbering", number_values },
-        Pass { "dead code elimination", eliminate_dead_code }
     };
 
     [[nodiscard]] inline std::expected< void, std::vector< std::string > > verify_after( ir::IRFunction& fn, const std::string_view pass )
@@ -64,8 +58,20 @@ namespace xiao::opt
 
     [[nodiscard]] inline std::expected< void, std::vector< std::string > > optimise( ir::IRFunction& fn, const codegen::Flags& flags )
     {
-        if ( flags.opt_level == codegen::OptLevel::none ) return { };
-        return run_passes( fn, speed_pipeline, flags.enable_verifier );
+        switch ( flags.opt_level )
+        {
+        case codegen::OptLevel::O0: return { };
+        case codegen::OptLevel::O1:
+        {
+            static constexpr Pass passes[] {
+                { "constant folding", fold_constants },
+                { "global value numbering", number_values },
+                { "dead code elimination", eliminate_dead_code },
+            };
+            return run_passes( fn, passes, flags.enable_verifier );
+        }
+        }
+        std::unreachable( );
     }
 
 } // namespace xiao::opt

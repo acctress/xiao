@@ -11,8 +11,8 @@ namespace xiao::codegen
 
     enum class OptLevel : uint8_t
     {
-        none,
-        speed
+        O0,
+        O1
     };
 
     struct Flags
@@ -24,6 +24,6 @@ namespace xiao::codegen
         bool            has_popcnt { false };
         bool            has_lzcnt { false };
         bool            has_bmi1 { false };
-        OptLevel        opt_level { OptLevel::none };
+        OptLevel        opt_level { OptLevel::O0 };
     };
 } // namespace xiao::codegen

@@ -38,7 +38,7 @@ int main( )
 
     std::println( "before:\n{}", parsed->print( ) );
 
-    jit::JITModule jit { jit::JITBuilder { isa::lookup_host( codegen::Flags { .opt_level = codegen::OptLevel::speed } ) } };
+    jit::JITModule jit { jit::JITBuilder { isa::lookup_host( codegen::Flags { .opt_level = codegen::OptLevel::O1 } ) } };
     if ( !reader::define_all( jit, *parsed ) || !jit.finalise_definitions( ) ) return 1;
 
     std::println( "after:\n{}", parsed->print( ) );

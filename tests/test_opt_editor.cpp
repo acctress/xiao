@@ -103,7 +103,7 @@ TEST_CASE( "editor keeps source locations and definitions in step with instructi
     CHECK( verify( fn ).empty( ) );
 }
 
-TEST_CASE( "opt level none leaves the function untouched", "[opt][pipeline]" )
+TEST_CASE( "O0 leaves the function untouched", "[opt][pipeline]" )
 {
     ir::IRModule m;
     auto&        fn = *m.get( m.declare( "f", Type::i64 ) );
