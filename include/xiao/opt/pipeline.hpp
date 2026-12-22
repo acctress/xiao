@@ -7,6 +7,7 @@
 #include <xiao/opt/passes/constant_folding.hpp>
 #include <xiao/opt/passes/dead_code_elim.hpp>
 #include <xiao/opt/passes/global_value_numbering.hpp>
+#include <xiao/opt/passes/redundant_load_elim.hpp>
 #include <xiao/opt/passes/strength_reduction.hpp>
 
 #include <expected>
@@ -61,17 +62,18 @@ namespace xiao::opt
     {
         switch ( flags.opt_level )
         {
-        case codegen::OptLevel::O0: return { };
-        case codegen::OptLevel::O1:
-        {
-            static constexpr Pass passes[] {
-                { "constant folding", fold_constants },
-                { "strength reduction", reduce_strength },
-                { "global value numbering", number_values },
-                { "dead code elimination", eliminate_dead_code },
-            };
-            return run_passes( fn, passes, flags.enable_verifier );
-        }
+            case codegen::OptLevel::O0: return { };
+            case codegen::OptLevel::O1:
+            {
+                static constexpr Pass passes[] {
+                    {          "constant folding",            fold_constants},
+                    {        "strength reduction",           reduce_strength},
+                    {    "global value numbering",             number_values},
+                    {"redundant load elimination", eliminate_redundant_loads},
+                    {     "dead code elimination",       eliminate_dead_code},
+                };
+                return run_passes( fn, passes, flags.enable_verifier );
+            }
         }
         std::unreachable( );
     }
