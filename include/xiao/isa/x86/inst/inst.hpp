@@ -44,8 +44,6 @@ namespace xiao::x86_64
             }
 
             m.base       = Reg::from_preg( RSP );
-            m.index      = Reg { };
-            m.scale      = 0;
             m.amode_kind = AmodeKind::Real;
         }
     };

@@ -157,6 +157,62 @@ namespace xiao::ir
 
     [[nodiscard]] constexpr FloatCC float_cc( const IRInst& inst ) noexcept
     { return static_cast< FloatCC >( inst.imm ); }
+
+    [[nodiscard]] constexpr bool is_pure( const IROp op ) noexcept
+    {
+        using enum IROp;
+        switch ( op )
+        {
+            case iconst:
+            case f32const:
+            case f64const:
+            case iadd:
+            case isub:
+            case imul:
+            case ineg:
+            case umulhi:
+            case smulhi:
+            case band:
+            case bor:
+            case bxor:
+            case bnot:
+            case ishl:
+            case ushr:
+            case sshr:
+            case rotl:
+            case rotr:
+            case bswap:
+            case clz:
+            case ctz:
+            case popcnt:
+            case icmp:
+            case fcmp:
+            case select:
+            case uextend:
+            case sextend:
+            case ireduce:
+            case bitcast:
+            case fcvt_from_sint:
+            case fcvt_from_uint:
+            case fcvt_to_sint_sat:
+            case fcvt_to_uint_sat:
+            case fpromote:
+            case fdemote:
+            case fadd:
+            case fsub:
+            case fmul:
+            case fdiv:
+            case fneg:
+            case fabs:
+            case sqrt:
+            case fmin:
+            case fmax:
+            case symbol_value:
+            case func_addr:
+            case stack_addr: return true;
+            default: return false;
+        }
+    }
 } // namespace xiao::ir
 
 template <>

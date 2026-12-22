@@ -17,6 +17,13 @@ counts as a breaking change.
 - Loop-invariant code motion at `OptLevel::O1`: a pure computation whose operands don't change in a
   loop runs once before it. Constants, integer compares, loads and divisions stay in the loop
 
+### Changed
+
+- Better x86-64 instruction selection at every `OptLevel`: loads and stores use base, scaled index and
+  offset addressing, compares feed `select`, branches and traps directly, and bit tests, constant
+  stores and multiplication by 3, 5 and 9 use shorter forms
+- Pure instructions with no uses are no longer emitted, including at `OptLevel::O0`
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
