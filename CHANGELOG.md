@@ -7,23 +7,32 @@ counts as a breaking change.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Added
 
-- `codegen::OptLevel` and `Flags::opt_level`. At `speed`, `Context::compile` runs the passes in
+- `codegen::OptLevel` and `Flags::opt_level`. At `O1`, `Context::compile` runs the passes in
   `xiao/opt/pipeline.hpp` before lowering and edits the function it was given. The default,
-  `none`, leaves the function untouched
+  `O0`, leaves the function untouched
 - `opt::FuncEditor` for passes: replace a value's uses, remove instructions, and rebuild the
   function with unreachable blocks dropped
-- Constant folding at `OptLevel::speed`: integer operations on constants become constants,
+- Constant folding at `OptLevel::O1`: integer operations on constants become constants,
   identities such as `x + 0`, `x * 1` and `x - x` are simplified, and `brif`, `br_table`,
   `trapz` and `trapnz` on constants are resolved. Divisions that would trap are never folded
-- Dead code elimination at `OptLevel::speed`: unused instructions with no side effects are
+- Dead code elimination at `OptLevel::O1`: unused instructions with no side effects are
   removed, including what constant folding leaves behind. Loads, stores, calls, divisions and
   trapping conversions are always kept
-- Global value numbering at `OptLevel::speed`: a pure computation repeated in a block the first
+- Global value numbering at `OptLevel::O1`: a pure computation repeated in a block the first
   copy dominates reuses the first result. Loads are never merged, and constants only merge within
   one block
 - `examples/optimise`: prints a function before and after optimisation
+- `XIAO_BENCH` CMake option, off by default: builds `xiao_bench`, which compares run time and
+  compile time at `O0` and `O1`
+
+### Changed
+
+- At `OptLevel::O1`, `Context::compile` edits the caller's function. Print it first if you
+  want to see the original IR
 
 ## [0.2.1] - 2026-12-21
 
@@ -191,7 +200,8 @@ System V, and input it cannot compile returns a `CodegenError` instead of produc
 - There is no thread-local data or unwind information.
 - x86-64 is the only target.
 
-[Unreleased]: https://github.com/acctress/xiao/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/acctress/xiao/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/acctress/xiao/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/acctress/xiao/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/acctress/xiao/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/acctress/xiao/releases/tag/v0.1.0
