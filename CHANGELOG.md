@@ -11,6 +11,9 @@ counts as a breaking change.
 
 - Strength reduction at `OptLevel::O1`: integer multiplication, division and remainder by a power of
   two become shifts and masks
+- Redundant load elimination at `OptLevel::O1`: within a block, a load of an address that was just
+  loaded or stored reuses that value. xiao has no volatile loads, so read memory that changes on its
+  own through a call, or compile that function at `OptLevel::O0`
 
 ## [0.3.0] - 2026-12-22
 
