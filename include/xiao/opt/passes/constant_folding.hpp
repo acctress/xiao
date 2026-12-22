@@ -131,16 +131,12 @@ namespace xiao::opt
             ir::IRFunction& m_fn;
 
             [[nodiscard]] std::optional< uint64_t > constant( const ir::ValueRef value ) const
-            {
-                const auto def = m_fn.values[ m_editor.resolve( value ).id ].inst.id;
-                if ( def == ~0u || m_editor.is_removed( def ) || m_fn.insts[ def ].op != ir::IROp::iconst ) return std::nullopt;
-                return m_fn.insts[ def ].imm;
-            }
+            { return m_editor.constant( value ); }
 
             [[nodiscard]] ir::Type type( const ir::ValueRef value ) const
             { return m_fn.values[ value.id ].type; }
 
-            bool to_const( ir::IRInst& inst, const uint64_t value )
+            bool to_const( ir::IRInst& inst, const uint64_t value ) const
             {
                 inst.op        = ir::IROp::iconst;
                 inst.cc        = { };

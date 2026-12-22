@@ -7,6 +7,7 @@
 #include <xiao/opt/passes/constant_folding.hpp>
 #include <xiao/opt/passes/dead_code_elim.hpp>
 #include <xiao/opt/passes/global_value_numbering.hpp>
+#include <xiao/opt/passes/strength_reduction.hpp>
 
 #include <expected>
 #include <format>
@@ -65,6 +66,7 @@ namespace xiao::opt
         {
             static constexpr Pass passes[] {
                 { "constant folding", fold_constants },
+                { "strength reduction", reduce_strength },
                 { "global value numbering", number_values },
                 { "dead code elimination", eliminate_dead_code },
             };
