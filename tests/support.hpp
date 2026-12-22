@@ -126,7 +126,7 @@ namespace xt
     }
 
     [[nodiscard]] inline codegen::Flags opt_flags( )
-    { return codegen::Flags { .opt_level = codegen::OptLevel::speed }; }
+    { return codegen::Flags { .opt_level = codegen::OptLevel::O1 }; }
 
     class Jit
     {
