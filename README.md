@@ -21,8 +21,9 @@ libraries (variadic functions, `sret` and `byval` structs), jump tables, traps, 
 the IR that can be printed and read back. [`examples/`](examples) has a program that parses text
 IR and runs it.
 
-An optional optimizer folds constants, merges repeated computations and removes dead code before
-lowering. It is off by default; see [Optimization](#optimization).
+An optional optimizer folds constants, turns multiplication and division by powers of two into
+shifts, merges repeated computations and loads, moves invariant code out of loops and removes dead
+code before lowering. It is off by default; see [Optimization](#optimization).
 
 ## Example
 

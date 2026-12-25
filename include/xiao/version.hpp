@@ -3,7 +3,7 @@
 #include <string_view>
 
 #define XIAO_VERSION_MAJOR  0
-#define XIAO_VERSION_MINOR  3
+#define XIAO_VERSION_MINOR  4
 #define XIAO_VERSION_PATCH  0
 #define XIAO_STRINGIFY_( x ) #x
 #define XIAO_STRINGIFY( x )  XIAO_STRINGIFY_( x )
