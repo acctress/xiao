@@ -67,8 +67,13 @@ namespace xiao::ir
         fneg,
         fabs,
         sqrt,
+        ceil,
+        floor,
+        trunc,
+        nearest,
         fmin,
         fmax,
+        fcopysign,
         fcmp,
         fcvt_from_sint,
         fcvt_from_uint,
@@ -205,8 +210,13 @@ namespace xiao::ir
             case fneg:
             case fabs:
             case sqrt:
+            case ceil:
+            case floor:
+            case trunc:
+            case nearest:
             case fmin:
             case fmax:
+            case fcopysign:
             case symbol_value:
             case func_addr:
             case stack_addr: return true;
@@ -278,8 +288,13 @@ struct std::formatter< xiao::ir::IROp >
             case fneg: return std::format_to( ctx.out( ), "fneg" );
             case fabs: return std::format_to( ctx.out( ), "fabs" );
             case sqrt: return std::format_to( ctx.out( ), "sqrt" );
+            case ceil: return std::format_to( ctx.out( ), "ceil" );
+            case floor: return std::format_to( ctx.out( ), "floor" );
+            case trunc: return std::format_to( ctx.out( ), "trunc" );
+            case nearest: return std::format_to( ctx.out( ), "nearest" );
             case fmin: return std::format_to( ctx.out( ), "fmin" );
             case fmax: return std::format_to( ctx.out( ), "fmax" );
+            case fcopysign: return std::format_to( ctx.out( ), "fcopysign" );
             case fcmp: return std::format_to( ctx.out( ), "fcmp" );
             case fcvt_from_sint: return std::format_to( ctx.out( ), "fcvt_from_sint" );
             case fcvt_from_uint: return std::format_to( ctx.out( ), "fcvt_from_uint" );

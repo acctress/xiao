@@ -1,0 +1,11 @@
+define @strlen(%s: ptr) -> i64 {
+entry:
+	jump l(0)
+l(%n: i64):
+	%p = iadd %s, %n
+	%c = load.i8 %p
+	%next = iadd %n, 1
+	brif %c, l(%next), done
+done:
+	return %n
+}

@@ -193,6 +193,11 @@ namespace xiao::x86_64
                     else
                         m_builder.push( inst::sqrtss { reg_for( inst.result ), XmmMem { reg_for( operand( inst, 0 ) ) } } );
                     break;
+                case ceil: lower_round( inst, inst::Rounding::Up ); break;
+                case floor: lower_round( inst, inst::Rounding::Down ); break;
+                case trunc: lower_round( inst, inst::Rounding::Zero ); break;
+                case nearest: lower_round( inst, inst::Rounding::Nearest ); break;
+                case fcopysign: lower_fcopysign( inst ); break;
                 case fpromote: m_builder.push( inst::cvtss2sd { reg_for( inst.result ), XmmMem { reg_for( operand( inst, 0 ) ) } } ); break;
                 case fdemote: m_builder.push( inst::cvtsd2ss { reg_for( inst.result ), XmmMem { reg_for( operand( inst, 0 ) ) } } ); break;
                 case fcmp: lower_fcmp( inst ); break;
@@ -238,27 +243,27 @@ namespace xiao::x86_64
             using q = Q;
         };
 
-        ir::IRFunction*                                          m_fn { nullptr };
-        const MachineEnv&                                        m_env;
-        const ABISpec&                                           m_abi;
-        Flags                                                    m_flags;
-        ABISig                                                   m_sig { };
-        Reg                                                      m_sret { Reg::invalid( ) };
-        VCodeBuilder< X86Inst >                                  m_builder { };
-        std::vector< VReg >                                      m_value_regs { };
-        std::vector< BlockId >                                   m_block_map { };
-        std::vector< BlockId >                                   m_term_succs { };
-        std::vector< PendingEdge >                               m_pending_edges { };
-        std::vector< std::vector< std::optional< BlockId > > >   m_edges { };
-        std::vector< uint32_t >                                  m_uses { };
-        std::vector< uint32_t >                                  m_merge_uses { };
-        std::vector< uint32_t >                                  m_reg_uses { };
-        std::vector< uint32_t >                                  m_block_of { };
-        std::vector< bool >                                      m_skip { };
-        uint32_t                                                 m_at { };
-        std::vector< uint32_t >                                  m_pred_count { };
-        uint32_t                                                 m_vreg_c { };
-        uint32_t                                                 m_cur_block { };
+        ir::IRFunction*                                        m_fn { nullptr };
+        const MachineEnv&                                      m_env;
+        const ABISpec&                                         m_abi;
+        Flags                                                  m_flags;
+        ABISig                                                 m_sig { };
+        Reg                                                    m_sret { Reg::invalid( ) };
+        VCodeBuilder< X86Inst >                                m_builder { };
+        std::vector< VReg >                                    m_value_regs { };
+        std::vector< BlockId >                                 m_block_map { };
+        std::vector< BlockId >                                 m_term_succs { };
+        std::vector< PendingEdge >                             m_pending_edges { };
+        std::vector< std::vector< std::optional< BlockId > > > m_edges { };
+        std::vector< uint32_t >                                m_uses { };
+        std::vector< uint32_t >                                m_merge_uses { };
+        std::vector< uint32_t >                                m_reg_uses { };
+        std::vector< uint32_t >                                m_block_of { };
+        std::vector< bool >                                    m_skip { };
+        uint32_t                                               m_at { };
+        std::vector< uint32_t >                                m_pred_count { };
+        uint32_t                                               m_vreg_c { };
+        uint32_t                                               m_cur_block { };
 
         [[nodiscard]] VReg alloc_vreg( const ir::Type type ) noexcept
         {
@@ -366,8 +371,8 @@ namespace xiao::x86_64
         [[nodiscard]] std::optional< int64_t > const_value( const ir::ValueRef ref ) const noexcept
         {
             const auto [ id ] = m_fn->values[ ref.id ].inst;
-            if (  id >= m_fn->insts.size( ) || m_fn->insts[  id ].op != ir::IROp::iconst ) return std::nullopt;
-            return sext_to( type_of( ref ), static_cast< int64_t >( m_fn->insts[  id ].imm ) );
+            if ( id >= m_fn->insts.size( ) || m_fn->insts[ id ].op != ir::IROp::iconst ) return std::nullopt;
+            return sext_to( type_of( ref ), static_cast< int64_t >( m_fn->insts[ id ].imm ) );
         }
 
         [[nodiscard]] std::optional< int32_t > const_imm32( const ir::ValueRef ref ) const noexcept
@@ -486,7 +491,11 @@ namespace xiao::x86_64
                     const auto src = reg_for( operand( inst, imm_lhs ? 1 : 0 ) );
                     m_builder.push( inst::leaq_rm {
                         .dst = dst,
-                        .src = AddressMode { .base = src, .index = src, .scale = static_cast< uint8_t >( std::countr_zero( static_cast< uint32_t >( *imm - 1 ) ) ) } } );
+                        .src
+                        = AddressMode { .base  = src,
+                                       .index = src,
+                                       .scale = static_cast< uint8_t >( std::countr_zero( static_cast< uint32_t >( *imm - 1 ) ) ) }
+                    } );
                     return;
                 }
 
@@ -667,7 +676,7 @@ namespace xiao::x86_64
                 if ( inner && inner->op == ir::IROp::uextend ) inner = single_use_def( operand( *inner, 0 ) );
                 if ( !is_compare( inner ) ) break;
                 out.negate ^= out.inst->cc == ir::ICmpCC::eq;
-                out.inst = inner;
+                out.inst    = inner;
             }
             return out;
         }
@@ -763,7 +772,8 @@ namespace xiao::x86_64
                     const auto& inst = fn.insts[ i ];
                     m_block_of[ i ]  = b;
                     for ( uint16_t k { 0 }; k < inst.ops_count; ++k ) ++m_uses[ operand( inst, k ).id ];
-                    if ( const auto k = merge_operand( inst.op ); k && local_def( operand( inst, *k ) ) ) ++m_merge_uses[ operand( inst, *k ).id ];
+                    if ( const auto k = merge_operand( inst.op ); k && local_def( operand( inst, *k ) ) )
+                        ++m_merge_uses[ operand( inst, *k ).id ];
                 }
             }
 
@@ -775,7 +785,12 @@ namespace xiao::x86_64
 
             std::vector< uint32_t > work;
             for ( uint32_t i { 0 }; i < fn.insts.size( ); ++i )
-                if ( m_block_of[ i ] != ~0u ) visit_uses( i, [ & ]( const ir::ValueRef v ) { ++m_reg_uses[ v.id ]; } );
+                if ( m_block_of[ i ] != ~0u )
+                    visit_uses( i,
+                                [ & ]( const ir::ValueRef v )
+                                {
+                                    ++m_reg_uses[ v.id ];
+                                } );
 
             const auto unneeded = [ & ]( const uint32_t i )
             {
@@ -794,7 +809,8 @@ namespace xiao::x86_64
                 visit_uses( i,
                             [ & ]( const ir::ValueRef v )
                             {
-                                if ( --m_reg_uses[ v.id ] == 0 && unneeded( fn.values[ v.id ].inst.id ) ) work.push_back( fn.values[ v.id ].inst.id );
+                                if ( --m_reg_uses[ v.id ] == 0 && unneeded( fn.values[ v.id ].inst.id ) )
+                                    work.push_back( fn.values[ v.id ].inst.id );
                             } );
             }
         }
@@ -1022,9 +1038,8 @@ namespace xiao::x86_64
             unique.erase( first, last );
             m_term_succs.insert( m_term_succs.end( ), unique.begin( ), unique.end( ) );
 
-            m_builder.push( inst::JmpTable { .index   = idx,
-                                             .tmp     = Reg::from_vreg( alloc_vreg( ir::Type::i64 ) ),
-                                             .targets = std::move( targets ) } );
+            m_builder.push(
+                inst::JmpTable { .index = idx, .tmp = Reg::from_vreg( alloc_vreg( ir::Type::i64 ) ), .targets = std::move( targets ) } );
         }
 
         void lower_func_addr( const ir::IRInst& inst )
@@ -1463,6 +1478,42 @@ namespace xiao::x86_64
                 m_builder.push( inst::andps { dst, XmmMem { m } } );
         }
 
+        void lower_fcopysign( const ir::IRInst& inst )
+        {
+            const auto dst  = reg_for( inst.result );
+            const auto g    = temp( );
+            const auto mask = temp_float( );
+            const auto diff = temp_float( );
+            const auto from = reg_for( operand( inst, 0 ) );
+            const int  sign = type_of( inst.result ) == ir::Type::f64 ? 63 : 31;
+            m_builder.push( inst::MovImm { .dst = g, .imm = static_cast< int64_t >( uint64_t { 1 } << sign ) } );
+            m_builder.push( inst::movq_a { mask, GprMem { g } } );
+            mov( diff, from );
+            m_builder.push( inst::xorps { diff, XmmMem { reg_for( operand( inst, 1 ) ) } } );
+            m_builder.push( inst::andps { diff, XmmMem { mask } } );
+            mov( dst, from );
+            m_builder.push( inst::xorps { dst, XmmMem { diff } } );
+        }
+
+        void lower_round( const ir::IRInst& inst, const inst::Rounding mode )
+        {
+            const auto dst = reg_for( inst.result );
+            const auto src = reg_for( operand( inst, 0 ) );
+            const bool f64 = type_of( inst.result ) == ir::Type::f64;
+
+            if ( m_flags.has_sse41 )
+            {
+                const auto imm = static_cast< int8_t >( mode );
+                if ( f64 ) m_builder.push( inst::roundsd { dst, XmmMem { src }, imm } );
+                else
+                    m_builder.push( inst::roundss { dst, XmmMem { src }, imm } );
+                return;
+            }
+
+            mov( dst, src );
+            m_builder.push( inst::XmmRound { .mode = mode, .f64 = f64, .dst = dst, .tmp_gpr = temp( ), .tmp_xmm = temp_float( ) } );
+        }
+
         void push_ucomis( const Reg a, const Reg b, const ir::Type ty )
         {
             if ( ty == ir::Type::f64 ) m_builder.push( inst::ucomisd { a, XmmMem { b } } );
@@ -1473,10 +1524,10 @@ namespace xiao::x86_64
         CC emit_fcmp( const ir::IRInst& inst )
         {
             using enum ir::FloatCC;
-            const auto ty  = type_of( operand( inst, 0 ) );
-            auto       a   = reg_for( operand( inst, 0 ) );
-            auto       b   = reg_for( operand( inst, 1 ) );
-            const auto cc  = ir::float_cc( inst );
+            const auto ty = type_of( operand( inst, 0 ) );
+            auto       a  = reg_for( operand( inst, 0 ) );
+            auto       b  = reg_for( operand( inst, 1 ) );
+            const auto cc = ir::float_cc( inst );
 
             CC   x { };
             bool swap { };
@@ -1801,8 +1852,11 @@ namespace xiao::x86_64
 
             if ( variadic && cc == CallConv::SystemV )
             {
-                const auto vec_regs = std::ranges::count_if( csig.params, []( const ArgLoc& l )
-                                                             { return l.is_reg( ) && l.reg( ).rc( ) == RegClass::Float; } );
+                const auto vec_regs = std::ranges::count_if( csig.params,
+                                                             []( const ArgLoc& l )
+                                                             {
+                                                                 return l.is_reg( ) && l.reg( ).rc( ) == RegClass::Float;
+                                                             } );
                 m_builder.push( inst::MovImm { .dst = Reg::from_preg( RAX ), .imm = vec_regs } );
                 args.push_back( RAX );
             }
@@ -1834,7 +1888,8 @@ namespace xiao::x86_64
             const auto params = m_fn->ext_param_types.subspan( params_offset, params_count );
 
             std::vector< ir::AbiParam > all { params.begin( ), params.end( ) };
-            for ( auto i = params.size( ); i < inst.ops_count; ++i ) all.emplace_back( type_of( operand( inst, static_cast< uint16_t >( i ) ) ) );
+            for ( auto i = params.size( ); i < inst.ops_count; ++i )
+                all.emplace_back( type_of( operand( inst, static_cast< uint16_t >( i ) ) ) );
 
             if ( colocated )
             {

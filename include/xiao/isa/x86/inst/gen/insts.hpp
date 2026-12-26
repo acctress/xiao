@@ -11312,6 +11312,60 @@ namespace xiao::x86_64::inst
         [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
     };
 
+    struct roundss
+    {
+        Reg    dst { };
+        XmmMem src { };
+        int8_t imm { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .p66 = true, .bytes = { 0x0F, 0x3A, 0x0A }, .len = 3 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+            buf.emit_u8( static_cast< uint8_t >( imm ) );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "roundss {}, {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 32 ), imm );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
+    struct roundsd
+    {
+        Reg    dst { };
+        XmmMem src { };
+        int8_t imm { };
+
+        void visit( this auto& self, auto& v )
+        {
+            v.def( self.dst );
+            visit_gpr_mem( self.src, v, OperandKind::Use );
+        }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        {
+            constexpr auto op = Opcode { .p66 = true, .bytes = { 0x0F, 0x3A, 0x0B }, .len = 3 };
+            emit_rm( buf, op, dst.as_preg( ), src.rm( ), false );
+            buf.emit_u8( static_cast< uint8_t >( imm ) );
+        }
+
+        [[nodiscard]] std::string to_string( ) const
+        {
+            return std::format( "roundsd {}, {}, {}", fmt_xmm( dst ), fmt_xmm_mem( src, 64 ), imm );
+        }
+
+        [[nodiscard]] bool mem_access( ) const noexcept { return std::holds_alternative< AddressMode >( src.value ); }
+    };
+
     struct cvtss2sd
     {
         Reg    dst { };
@@ -12077,6 +12131,8 @@ namespace xiao::x86_64::inst
         cvtsi2sdq,
         cvttsd2sil,
         cvttsd2siq,
+        roundss,
+        roundsd,
         cvtss2sd,
         cvtsd2ss,
         ucomiss,
@@ -12101,13 +12157,14 @@ namespace xiao::x86_64::inst
         CheckedSRem,
         XmmCmove,
         XmmMinMax,
+        XmmRound,
         CvtU64ToFloat,
         CvtFloatToSint,
         CvtFloatToU64,
         JmpTable,
     };
 
-    inline constexpr std::size_t kind_count = 491;
+    inline constexpr std::size_t kind_count = 494;
 
     template < typename T >
     struct kind_of;
@@ -12575,6 +12632,8 @@ namespace xiao::x86_64::inst
     template <> struct kind_of< cvtsi2sdq > { static constexpr Kind value = Kind::cvtsi2sdq; };
     template <> struct kind_of< cvttsd2sil > { static constexpr Kind value = Kind::cvttsd2sil; };
     template <> struct kind_of< cvttsd2siq > { static constexpr Kind value = Kind::cvttsd2siq; };
+    template <> struct kind_of< roundss > { static constexpr Kind value = Kind::roundss; };
+    template <> struct kind_of< roundsd > { static constexpr Kind value = Kind::roundsd; };
     template <> struct kind_of< cvtss2sd > { static constexpr Kind value = Kind::cvtss2sd; };
     template <> struct kind_of< cvtsd2ss > { static constexpr Kind value = Kind::cvtsd2ss; };
     template <> struct kind_of< ucomiss > { static constexpr Kind value = Kind::ucomiss; };
@@ -12599,6 +12658,7 @@ namespace xiao::x86_64::inst
     template <> struct kind_of< CheckedSRem > { static constexpr Kind value = Kind::CheckedSRem; };
     template <> struct kind_of< XmmCmove > { static constexpr Kind value = Kind::XmmCmove; };
     template <> struct kind_of< XmmMinMax > { static constexpr Kind value = Kind::XmmMinMax; };
+    template <> struct kind_of< XmmRound > { static constexpr Kind value = Kind::XmmRound; };
     template <> struct kind_of< CvtU64ToFloat > { static constexpr Kind value = Kind::CvtU64ToFloat; };
     template <> struct kind_of< CvtFloatToSint > { static constexpr Kind value = Kind::CvtFloatToSint; };
     template <> struct kind_of< CvtFloatToU64 > { static constexpr Kind value = Kind::CvtFloatToU64; };
@@ -13075,6 +13135,8 @@ namespace xiao::x86_64::inst
         cvtsi2sdq,
         cvttsd2sil,
         cvttsd2siq,
+        roundss,
+        roundsd,
         cvtss2sd,
         cvtsd2ss,
         ucomiss,
@@ -13099,6 +13161,7 @@ namespace xiao::x86_64::inst
         CheckedSRem,
         XmmCmove,
         XmmMinMax,
+        XmmRound,
         CvtU64ToFloat,
         CvtFloatToSint,
         CvtFloatToU64,
@@ -13576,6 +13639,8 @@ namespace xiao::x86_64::inst
                 case Kind::cvtsi2sdq: return std::forward< F >( f )( self.template get< cvtsi2sdq >( ) );
                 case Kind::cvttsd2sil: return std::forward< F >( f )( self.template get< cvttsd2sil >( ) );
                 case Kind::cvttsd2siq: return std::forward< F >( f )( self.template get< cvttsd2siq >( ) );
+                case Kind::roundss: return std::forward< F >( f )( self.template get< roundss >( ) );
+                case Kind::roundsd: return std::forward< F >( f )( self.template get< roundsd >( ) );
                 case Kind::cvtss2sd: return std::forward< F >( f )( self.template get< cvtss2sd >( ) );
                 case Kind::cvtsd2ss: return std::forward< F >( f )( self.template get< cvtsd2ss >( ) );
                 case Kind::ucomiss: return std::forward< F >( f )( self.template get< ucomiss >( ) );
@@ -13600,6 +13665,7 @@ namespace xiao::x86_64::inst
                 case Kind::CheckedSRem: return std::forward< F >( f )( self.template get< CheckedSRem >( ) );
                 case Kind::XmmCmove: return std::forward< F >( f )( self.template get< XmmCmove >( ) );
                 case Kind::XmmMinMax: return std::forward< F >( f )( self.template get< XmmMinMax >( ) );
+                case Kind::XmmRound: return std::forward< F >( f )( self.template get< XmmRound >( ) );
                 case Kind::CvtU64ToFloat: return std::forward< F >( f )( self.template get< CvtU64ToFloat >( ) );
                 case Kind::CvtFloatToSint: return std::forward< F >( f )( self.template get< CvtFloatToSint >( ) );
                 case Kind::CvtFloatToU64: return std::forward< F >( f )( self.template get< CvtFloatToU64 >( ) );
@@ -14134,6 +14200,8 @@ namespace xiao::x86_64::inst
             alignof( cvtsi2sdq ),
             alignof( cvttsd2sil ),
             alignof( cvttsd2siq ),
+            alignof( roundss ),
+            alignof( roundsd ),
             alignof( cvtss2sd ),
             alignof( cvtsd2ss ),
             alignof( ucomiss ),
@@ -14158,6 +14226,7 @@ namespace xiao::x86_64::inst
             alignof( CheckedSRem ),
             alignof( XmmCmove ),
             alignof( XmmMinMax ),
+            alignof( XmmRound ),
             alignof( CvtU64ToFloat ),
             alignof( CvtFloatToSint ),
             alignof( CvtFloatToU64 ),
@@ -14628,6 +14697,8 @@ namespace xiao::x86_64::inst
             sizeof( cvtsi2sdq ),
             sizeof( cvttsd2sil ),
             sizeof( cvttsd2siq ),
+            sizeof( roundss ),
+            sizeof( roundsd ),
             sizeof( cvtss2sd ),
             sizeof( cvtsd2ss ),
             sizeof( ucomiss ),
@@ -14652,6 +14723,7 @@ namespace xiao::x86_64::inst
             sizeof( CheckedSRem ),
             sizeof( XmmCmove ),
             sizeof( XmmMinMax ),
+            sizeof( XmmRound ),
             sizeof( CvtU64ToFloat ),
             sizeof( CvtFloatToSint ),
             sizeof( CvtFloatToU64 ),

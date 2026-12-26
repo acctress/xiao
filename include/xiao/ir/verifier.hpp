@@ -208,11 +208,16 @@ namespace xiao::ir {
                 case IROp::fdiv:
                 case IROp::fmin:
                 case IROp::fmax:
+                case IROp::fcopysign:
                 case IROp::fcmp: verify_float_binary(fn, inst);
                     break;
                 case IROp::fneg:
                 case IROp::fabs:
-                case IROp::sqrt: verify_float_unary(fn, inst);
+                case IROp::sqrt:
+                case IROp::ceil:
+                case IROp::floor:
+                case IROp::trunc:
+                case IROp::nearest: verify_float_unary(fn, inst);
                     break;
                 case IROp::fcvt_from_sint:
                 case IROp::fcvt_from_uint:

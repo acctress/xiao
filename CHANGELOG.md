@@ -11,6 +11,12 @@ counts as a breaking change.
 
 ### Added
 
+- `ceil`, `floor`, `trunc`, `nearest` and `fcopysign` in the IR, the builder and the text form.
+  `nearest` rounds halves to even
+- `isa::host_flags`, which turns on the instruction set flags the current machine supports. Pass its
+  result to `isa::lookup_host` for code that runs on this machine. `lookup_host( )` alone still makes code for
+  any x86-64 CPU
+- `Flags::has_sse41`, which rounds with one instruction.
 - Strength reduction at `OptLevel::O1`: integer multiplication, division and remainder by a power of
   two become shifts and masks
 - Redundant load elimination at `OptLevel::O1`: within a block, a load of an address that was just

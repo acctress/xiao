@@ -58,7 +58,14 @@ int main( )
 }
 ```
 
-## Optimization
+## CPU Features
+
+Code uses only what every x86-64 cpu has, unless the flags say otherwise. For code that runs on the machine that compiles it, enable what the machine supports:
+```cpp
+const auto isa = isa::lookup_host( isa::host_flags() );
+```
+
+## Optimisation
 
 Set `opt_level` in the flags to optimize each function before it is compiled:
 
@@ -104,8 +111,8 @@ no downloads). Tests fetch Catch2 and Zydis; pass `-DXIAO_DISASM=OFF` to skip Zy
 ## Status
 
 Early development; x86-64 only, Windows x64 and System V. Not yet supported: other targets,
-defining variadic functions, multiple return values, `fma` and float rounding, atomics,
-ELF/Mach-O, TLS and unwind info. See the [changelog](CHANGELOG.md).
+defining variadic functions, multiple return values, `fma`, atomics, ELF/Mach-O, TLS and unwind
+info. See the [changelog](CHANGELOG.md).
 
 xiao follows [SemVer](https://semver.org): while `0.x`, breaking changes land only in minor
 releases. The stable API is the IR builder and module, `Context`, `isa::lookup_host`,
