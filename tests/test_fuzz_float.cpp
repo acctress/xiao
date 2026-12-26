@@ -88,13 +88,14 @@ namespace
                 {
                     const auto a = any_of( fty );
                     const auto c = any_of( fty );
-                    switch ( pick( 6 ) )
+                    switch ( pick( 7 ) )
                     {
                         case 0: add( m_b.fadd( a, c ) ); break;
                         case 1: add( m_b.fsub( a, c ) ); break;
                         case 2: add( m_b.fmul( a, c ) ); break;
                         case 3: add( m_b.fdiv( a, c ) ); break;
                         case 4: add( m_b.fmin( a, c ) ); break;
+                        case 5: add( m_b.fcopysign( canonical( a ), canonical( c ) ) ); break;
                         default: add( m_b.fmax( a, c ) ); break;
                     }
                     break;
@@ -102,10 +103,14 @@ namespace
                 case 3:
                 {
                     const auto a = any_of( fty );
-                    switch ( pick( 3 ) )
+                    switch ( pick( 7 ) )
                     {
                         case 0: add( m_b.fneg( a ) ); break;
                         case 1: add( m_b.fabs( a ) ); break;
+                        case 2: add( m_b.ceil( a ) ); break;
+                        case 3: add( m_b.floor( a ) ); break;
+                        case 4: add( m_b.trunc( a ) ); break;
+                        case 5: add( m_b.nearest( a ) ); break;
                         default: add( m_b.sqrt( a ) ); break;
                     }
                     break;
@@ -187,10 +192,10 @@ namespace
     };
 
     template < typename Body >
-    [[nodiscard]] Program make( Body&& body )
+    [[nodiscard]] Program make( const codegen::Flags& flags, Body&& body )
     {
         Program p;
-        p.jit         = std::make_unique< Jit >( jit::JITBuilder { isa::lookup_host( opt_flags( ) ) } );
+        p.jit         = std::make_unique< Jit >( jit::JITBuilder { isa::lookup_host( flags ) } );
         const auto id = p.jit->define( "fuzz", Type::i64, { Type::i64, Type::i64, Type::ptr }, std::forward< Body >( body ) );
         p.jit->finalise( );
         p.fn   = p.jit->unoptimised[ 0 ];
@@ -238,21 +243,21 @@ namespace
     template < typename Extra >
     [[nodiscard]] Program build( const uint64_t seed, const uint64_t len, Extra&& extra )
     {
-        return make(
-            [ & ]( ir::IRBuilder& b, const Args& a )
-            {
-                FloatGen g { b, seed };
-                g.add( a[ 0 ] );
-                g.add( a[ 1 ] );
-                g.add( b.ireduce( Type::i32, a[ 0 ] ) );
-                g.add( b.ireduce( Type::i8, a[ 1 ] ) );
-                g.add( b.bitcast( Type::f64, a[ 0 ] ) );
-                g.add( b.bitcast( Type::f32, b.ireduce( Type::i32, a[ 1 ] ) ) );
-                g.add( b.fcvt_from_sint( Type::f64, a[ 1 ] ) );
-                extra( g, b );
-                for ( uint64_t k { 0 }; k < len; ++k ) g.step( a[ 2 ] );
-                b.ret( g.fold( ) );
-            } );
+        return make( seed % 2 ? isa::host_flags( opt_flags( ) ) : opt_flags( ),
+                     [ & ]( ir::IRBuilder& b, const Args& a )
+                     {
+                         FloatGen g { b, seed };
+                         g.add( a[ 0 ] );
+                         g.add( a[ 1 ] );
+                         g.add( b.ireduce( Type::i32, a[ 0 ] ) );
+                         g.add( b.ireduce( Type::i8, a[ 1 ] ) );
+                         g.add( b.bitcast( Type::f64, a[ 0 ] ) );
+                         g.add( b.bitcast( Type::f32, b.ireduce( Type::i32, a[ 1 ] ) ) );
+                         g.add( b.fcvt_from_sint( Type::f64, a[ 1 ] ) );
+                         extra( g, b );
+                         for ( uint64_t k { 0 }; k < len; ++k ) g.step( a[ 2 ] );
+                         b.ret( g.fold( ) );
+                     } );
     }
 } // namespace
 

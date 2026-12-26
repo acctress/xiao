@@ -446,10 +446,15 @@ namespace xiao::ir
                         case IROp::fmul:
                         case IROp::fdiv:
                         case IROp::fmin:
-                        case IROp::fmax: std::format_to( out, "{}{} {}, {}\n", res, in.op, a( 0 ), a( 1 ) ); break;
+                        case IROp::fmax:
+                        case IROp::fcopysign: std::format_to( out, "{}{} {}, {}\n", res, in.op, a( 0 ), a( 1 ) ); break;
                         case IROp::fneg:
                         case IROp::fabs:
                         case IROp::sqrt:
+                        case IROp::ceil:
+                        case IROp::floor:
+                        case IROp::trunc:
+                        case IROp::nearest:
                         case IROp::fpromote:
                         case IROp::fdemote: std::format_to( out, "{}{} {}\n", res, in.op, a( 0 ) ); break;
                         case IROp::bitcast:

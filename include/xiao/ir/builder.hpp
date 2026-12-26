@@ -201,6 +201,9 @@ namespace xiao::ir
         [[nodiscard]] ValueRef fmax( const ValueRef a, const ValueRef b )
         { return emit_binop( IROp::fmax, a, b ); }
 
+        [[nodiscard]] ValueRef fcopysign( const ValueRef magnitude, const ValueRef sign )
+        { return emit_binop( IROp::fcopysign, magnitude, sign ); }
+
         [[nodiscard]] ValueRef fneg( const ValueRef a )
         { return emit_unary( IROp::fneg, m_values[ a.id ].type, a ); }
 
@@ -209,6 +212,19 @@ namespace xiao::ir
 
         [[nodiscard]] ValueRef sqrt( const ValueRef a )
         { return emit_unary( IROp::sqrt, m_values[ a.id ].type, a ); }
+
+        [[nodiscard]] ValueRef ceil( const ValueRef a )
+        { return emit_unary( IROp::ceil, m_values[ a.id ].type, a ); }
+
+        [[nodiscard]] ValueRef floor( const ValueRef a )
+        { return emit_unary( IROp::floor, m_values[ a.id ].type, a ); }
+
+        [[nodiscard]] ValueRef trunc( const ValueRef a )
+        { return emit_unary( IROp::trunc, m_values[ a.id ].type, a ); }
+
+        //! @brief Round to the nearest whole number, halves to even: 2.5 becomes 2. C's `round` gives 3.
+        [[nodiscard]] ValueRef nearest( const ValueRef a )
+        { return emit_unary( IROp::nearest, m_values[ a.id ].type, a ); }
 
         [[nodiscard]] ValueRef fcvt_from_sint( const Type ty, const ValueRef a )
         { return emit_unary( IROp::fcvt_from_sint, ty, a ); }

@@ -115,6 +115,7 @@ namespace xiao::reader
                 case fdiv: return &B::fdiv;
                 case fmin: return &B::fmin;
                 case fmax: return &B::fmax;
+                case fcopysign: return &B::fcopysign;
                 default: return nullptr;
             }
         }
@@ -134,6 +135,10 @@ namespace xiao::reader
                 case fneg: return &B::fneg;
                 case fabs: return &B::fabs;
                 case sqrt: return &B::sqrt;
+                case ceil: return &B::ceil;
+                case floor: return &B::floor;
+                case trunc: return &B::trunc;
+                case nearest: return &B::nearest;
                 case fpromote: return &B::fpromote;
                 case fdemote: return &B::fdemote;
                 default: return nullptr;

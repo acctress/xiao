@@ -26,6 +26,9 @@
   (inst cvtt${s}2sil  (asm "cvtt${s}2si") (ops (w dst r32) (r src $xm))  (enc RM "${pre}0F 2C /r"))
   (inst cvtt${s}2siq  (asm "cvtt${s}2si") (ops (w dst r64) (r src $xm))  (enc RM "${pre}REX.W + 0F 2C /r")))
 
+(inst roundss (asm "roundss") (ops (w dst xmm) (r src xmm_m32) (imm imm8)) (enc RMI "66 0F 3A 0A /r ib"))
+(inst roundsd (asm "roundsd") (ops (w dst xmm) (r src xmm_m64) (imm imm8)) (enc RMI "66 0F 3A 0B /r ib"))
+
 (inst cvtss2sd (asm "cvtss2sd") (ops (w dst xmm) (r src xmm_m32)) (enc RM "F3 0F 5A /r"))
 (inst cvtsd2ss (asm "cvtsd2ss") (ops (w dst xmm) (r src xmm_m64)) (enc RM "F2 0F 5A /r"))
 

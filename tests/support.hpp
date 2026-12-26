@@ -186,7 +186,7 @@ namespace xt
             for ( const auto& e : errs ) UNSCOPED_INFO( e );
             REQUIRE( errs.empty( ) );
 
-            unoptimised.push_back(&clone(originals, fn));
+            unoptimised.push_back( &clone( originals, fn ) );
 
             codegen::Context ctx { fn };
             const auto       r = mod.define_function( id, ctx );
@@ -551,6 +551,11 @@ namespace xt
                         case fneg:
                         case fabs:
                         case sqrt:
+                        case ceil:
+                        case floor:
+                        case trunc:
+                        case nearest:
+                        case fcopysign:
                         case fcmp:
                         case fcvt_to_sint:
                         case fcvt_to_uint:
@@ -575,6 +580,11 @@ namespace xt
                                     case fneg: return get( op( i, 0 ) ) ^ sign;
                                     case fabs: return get( op( i, 0 ) ) & ( sign - 1 );
                                     case sqrt: return float_bits< F >( std::sqrt( a ) );
+                                    case ceil: return float_bits< F >( std::ceil( a ) );
+                                    case floor: return float_bits< F >( std::floor( a ) );
+                                    case trunc: return float_bits< F >( std::trunc( a ) );
+                                    case nearest: return float_bits< F >( std::nearbyint( a ) );
+                                    case fcopysign: return ( get( op( i, 0 ) ) & ( sign - 1 ) ) | ( get( op( i, 1 ) ) & sign );
                                     case fcmp: return uint64_t { float_compare( ir::float_cc( i ), a, c ) };
                                     case fcvt_to_sint: return float_to_int( a, rty, true, false );
                                     case fcvt_to_uint: return float_to_int( a, rty, false, false );

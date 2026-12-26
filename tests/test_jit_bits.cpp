@@ -95,6 +95,7 @@ namespace
 
     struct Features
     {
+        bool sse41 { };
         bool popcnt { };
         bool lzcnt { };
         bool bmi1 { };
@@ -104,7 +105,11 @@ namespace
     {
         Features f;
         unsigned a { }, b { }, c { }, d { };
-        if ( __get_cpuid( 1, &a, &b, &c, &d ) ) f.popcnt = ( c >> 23 ) & 1;
+        if ( __get_cpuid( 1, &a, &b, &c, &d ) )
+        {
+            f.sse41  = ( c >> 19 ) & 1;
+            f.popcnt = ( c >> 23 ) & 1;
+        }
         if ( __get_cpuid( 0x80000001u, &a, &b, &c, &d ) ) f.lzcnt = ( c >> 5 ) & 1;
         if ( __get_cpuid_count( 7, 0, &a, &b, &c, &d ) ) f.bmi1 = ( b >> 3 ) & 1;
         return f;
@@ -129,10 +134,10 @@ namespace
         uint64_t ( *ref )( Type, uint64_t );
     };
 
-    constexpr std::array< CountOp, 3 > count_ops {
-        CountOp { "clz", &ir::IRBuilder::clz, clz_ref },
-        CountOp { "ctz", &ir::IRBuilder::ctz, ctz_ref },
-        CountOp { "popcnt", &ir::IRBuilder::popcnt, popcnt_ref },
+    constexpr std::array count_ops {
+        CountOp {   "clz",    &ir::IRBuilder::clz,    clz_ref},
+        CountOp {   "ctz",    &ir::IRBuilder::ctz,    ctz_ref},
+        CountOp {"popcnt", &ir::IRBuilder::popcnt, popcnt_ref},
     };
 
     void check_count_ops( const codegen::Flags& flags )
@@ -142,11 +147,12 @@ namespace
             {
                 DYNAMIC_SECTION( std::format( "{} {}", op.name, ty ) )
                 {
-                    auto f = compile_with< int64_t( int64_t ) >( flags, Type::i64, { Type::i64 },
-                                                                 [ & ]( ir::IRBuilder& b, const Args& a )
-                                                                 {
-                                                                     b.ret( widened( b, ty, ( b.*op.build )( narrowed( b, ty, a[ 0 ] ) ) ) );
-                                                                 } );
+                    auto f
+                        = compile_with< int64_t( int64_t ) >( flags, Type::i64, { Type::i64 },
+                                                              [ & ]( ir::IRBuilder& b, const Args& a )
+                                                              {
+                                                                  b.ret( widened( b, ty, ( b.*op.build )( narrowed( b, ty, a[ 0 ] ) ) ) );
+                                                              } );
                     for ( const auto v : bit_values( ty ) )
                         for ( const auto junk : { uint64_t { 0 }, ~uint64_t { 0 } << ( ir::bit_width( ty ) & 63 ) } )
                         {
@@ -157,7 +163,7 @@ namespace
                 }
             }
     }
-}
+} // namespace
 
 TEST_CASE( "rotl and rotr by register counts at every width", "[jit][bits]" )
 {
@@ -167,11 +173,12 @@ TEST_CASE( "rotl and rotr by register counts at every width", "[jit][bits]" )
             DYNAMIC_SECTION( std::format( "{} {}", left ? "rotl" : "rotr", ty ) )
             {
                 const BinBuild op = left ? &ir::IRBuilder::rotl : &ir::IRBuilder::rotr;
-                auto           f  = compile< int64_t( int64_t, int64_t ) >( Type::i64, { Type::i64, Type::i64 },
-                                                                 [ & ]( ir::IRBuilder& b, const Args& a )
-                                                                 {
-                                                                     b.ret( widened( b, ty, ( b.*op )( narrowed( b, ty, a[ 0 ] ), a[ 1 ] ) ) );
-                                                                 } );
+                auto           f
+                    = compile< int64_t( int64_t, int64_t ) >( Type::i64, { Type::i64, Type::i64 },
+                                                              [ & ]( ir::IRBuilder& b, const Args& a )
+                                                              {
+                                                                  b.ret( widened( b, ty, ( b.*op )( narrowed( b, ty, a[ 0 ] ), a[ 1 ] ) ) );
+                                                              } );
                 for ( const auto x : edge_values( ) )
                     for ( const auto c : counts( ) )
                     {
@@ -210,12 +217,12 @@ TEST_CASE( "rotl and rotr by constant counts at every width", "[jit][bits]" )
 
 TEST_CASE( "rotl by a narrow count ignores its upper bits", "[jit][bits]" )
 {
-    auto f = compile< int64_t( int64_t, int64_t ) >( Type::i64, { Type::i64, Type::i64 },
-                                                     [ & ]( ir::IRBuilder& b, const Args& a )
-                                                     {
-                                                         b.ret( b.uextend( Type::i64, b.rotl( b.ireduce( Type::i16, a[ 0 ] ),
-                                                                                              b.ireduce( Type::i8, a[ 1 ] ) ) ) );
-                                                     } );
+    auto f = compile< int64_t( int64_t, int64_t ) >(
+        Type::i64, { Type::i64, Type::i64 },
+        [ & ]( ir::IRBuilder& b, const Args& a )
+        {
+            b.ret( b.uextend( Type::i64, b.rotl( b.ireduce( Type::i16, a[ 0 ] ), b.ireduce( Type::i8, a[ 1 ] ) ) ) );
+        } );
     for ( const auto x : edge_values( ) )
         for ( const auto c : counts( ) )
         {
@@ -263,6 +270,17 @@ TEST_CASE( "clz, ctz and popcnt with lzcnt, tzcnt and popcnt", "[jit][bits]" )
     const auto host = host_features( );
     if ( !host.popcnt || !host.lzcnt || !host.bmi1 ) SKIP( "the host CPU lacks popcnt, lzcnt or bmi1" );
     check_count_ops( codegen::Flags { .has_popcnt = true, .has_lzcnt = true, .has_bmi1 = true } );
+}
+
+TEST_CASE( "host_flags reports the CPU features and keeps the other flags", "[isa][bits]" )
+{
+    const auto host  = host_features( );
+    const auto flags = isa::host_flags( opt_flags( ) );
+    CHECK( flags.has_sse41 == host.sse41 );
+    CHECK( flags.has_popcnt == host.popcnt );
+    CHECK( flags.has_lzcnt == host.lzcnt );
+    CHECK( flags.has_bmi1 == host.bmi1 );
+    CHECK( flags.opt_level == codegen::OptLevel::O1 );
 }
 
 TEST_CASE( "clz, ctz and popcnt of native narrow parameters", "[jit][bits]" )

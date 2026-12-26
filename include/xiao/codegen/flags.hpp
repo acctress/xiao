@@ -24,6 +24,7 @@ namespace xiao::codegen
         bool            has_popcnt { false };
         bool            has_lzcnt { false };
         bool            has_bmi1 { false };
+        bool            has_sse41 { false };
         OptLevel        opt_level { OptLevel::O0 };
     };
 } // namespace xiao::codegen

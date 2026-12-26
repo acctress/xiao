@@ -324,6 +324,10 @@ namespace xiao::reader
                 case fneg:
                 case fabs:
                 case sqrt:
+                case ceil:
+                case floor:
+                case trunc:
+                case nearest:
                 case fpromote:
                 case fdemote:
                 case uextend:
