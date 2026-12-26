@@ -140,7 +140,7 @@ namespace xt
         ir::IRModule                   originals;
         std::vector< ir::IRFunction* > unoptimised;
 
-        [[nodiscard]] module::FuncId import( const std::string_view name, const Type ret, const std::vector< ir::AbiParam >& params,
+        [[nodiscard]] module::FuncId import( const std::string_view name, const ir::RetTypes ret, const std::vector< ir::AbiParam >& params,
                                              const codegen::CallConv cc = codegen::host_call_conv( ) )
         {
             const auto id
@@ -149,7 +149,7 @@ namespace xt
             return *id;
         }
 
-        [[nodiscard]] module::FuncId declare( const std::string_view name, const Type ret, const std::vector< ir::AbiParam >& params,
+        [[nodiscard]] module::FuncId declare( const std::string_view name, const ir::RetTypes ret, const std::vector< ir::AbiParam >& params,
                                               const module::Linkage   linkage = module::Linkage::Export,
                                               const codegen::CallConv cc      = codegen::host_call_conv( ) )
         {
@@ -195,7 +195,7 @@ namespace xt
         }
 
         template < typename Body >
-        module::FuncId define( const std::string_view name, const Type ret, const std::vector< ir::AbiParam >& params, Body&& body,
+        module::FuncId define( const std::string_view name, const ir::RetTypes ret, const std::vector< ir::AbiParam >& params, Body&& body,
                                const module::Linkage linkage = module::Linkage::Export )
         {
             const auto id = declare( name, ret, params, linkage );
@@ -233,7 +233,7 @@ namespace xt
     };
 
     template < typename F, typename Body >
-    [[nodiscard]] Compiled< F > compile( const Type ret, const std::vector< ir::AbiParam >& params, Body&& body )
+    [[nodiscard]] Compiled< F > compile( const ir::RetTypes ret, const std::vector< ir::AbiParam >& params, Body&& body )
     {
         Compiled< F > c;
         c.jit         = std::make_unique< Jit >( );

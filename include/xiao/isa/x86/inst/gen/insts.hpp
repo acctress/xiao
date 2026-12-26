@@ -12150,6 +12150,7 @@ namespace xiao::x86_64::inst
         Jcc,
         Call,
         CallInd,
+        Rets,
         LoadExtName,
         DummyUse,
         Trap,
@@ -12164,7 +12165,7 @@ namespace xiao::x86_64::inst
         JmpTable,
     };
 
-    inline constexpr std::size_t kind_count = 494;
+    inline constexpr std::size_t kind_count = 495;
 
     template < typename T >
     struct kind_of;
@@ -12651,6 +12652,7 @@ namespace xiao::x86_64::inst
     template <> struct kind_of< Jcc > { static constexpr Kind value = Kind::Jcc; };
     template <> struct kind_of< Call > { static constexpr Kind value = Kind::Call; };
     template <> struct kind_of< CallInd > { static constexpr Kind value = Kind::CallInd; };
+    template <> struct kind_of< Rets > { static constexpr Kind value = Kind::Rets; };
     template <> struct kind_of< LoadExtName > { static constexpr Kind value = Kind::LoadExtName; };
     template <> struct kind_of< DummyUse > { static constexpr Kind value = Kind::DummyUse; };
     template <> struct kind_of< Trap > { static constexpr Kind value = Kind::Trap; };
@@ -13154,6 +13156,7 @@ namespace xiao::x86_64::inst
         Jcc,
         Call,
         CallInd,
+        Rets,
         LoadExtName,
         DummyUse,
         Trap,
@@ -13658,6 +13661,7 @@ namespace xiao::x86_64::inst
                 case Kind::Jcc: return std::forward< F >( f )( self.template get< Jcc >( ) );
                 case Kind::Call: return std::forward< F >( f )( self.template get< Call >( ) );
                 case Kind::CallInd: return std::forward< F >( f )( self.template get< CallInd >( ) );
+                case Kind::Rets: return std::forward< F >( f )( self.template get< Rets >( ) );
                 case Kind::LoadExtName: return std::forward< F >( f )( self.template get< LoadExtName >( ) );
                 case Kind::DummyUse: return std::forward< F >( f )( self.template get< DummyUse >( ) );
                 case Kind::Trap: return std::forward< F >( f )( self.template get< Trap >( ) );
@@ -14219,6 +14223,7 @@ namespace xiao::x86_64::inst
             alignof( Jcc ),
             alignof( Call ),
             alignof( CallInd ),
+            alignof( Rets ),
             alignof( LoadExtName ),
             alignof( DummyUse ),
             alignof( Trap ),
@@ -14716,6 +14721,7 @@ namespace xiao::x86_64::inst
             sizeof( Jcc ),
             sizeof( Call ),
             sizeof( CallInd ),
+            sizeof( Rets ),
             sizeof( LoadExtName ),
             sizeof( DummyUse ),
             sizeof( Trap ),

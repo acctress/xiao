@@ -86,7 +86,7 @@ namespace xiao::x86_64::inst
     };
 
     template < typename V >
-    void visit_call( const std::span< const PReg > args, const PReg ret, V& v )
+    void visit_call( const std::span< const PReg > args, const std::span< const PReg > rets, V& v )
     {
         for ( const auto arg : args )
         {
@@ -94,15 +94,17 @@ namespace xiao::x86_64::inst
             v.use( r );
         }
 
-        if ( !ret.valid( ) ) return;
-        Reg r { Reg::from_preg( ret ) };
-        v.def( r );
+        for ( const auto ret : rets )
+        {
+            Reg r { Reg::from_preg( ret ) };
+            v.def( r );
+        }
     }
 
     struct CallInfo
     {
         std::vector< PReg > args { };
-        PReg                ret { };
+        std::vector< PReg > rets { };
         std::vector< PReg > clobbers { };
         CallConv            cc { };
         uint32_t            stack_arg_bytes { };
@@ -114,7 +116,7 @@ namespace xiao::x86_64::inst
         support::Box< CallInfo > info { };
 
         void visit( this auto& self, auto& v )
-        { visit_call( self.info->args, self.info->ret, v ); }
+        { visit_call( self.info->args, self.info->rets, v ); }
 
         void emit( MachBuffer< LabelUse >& buf ) const
         {
@@ -135,7 +137,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.use( self.target );
-            visit_call( self.info->args, self.info->ret, v );
+            visit_call( self.info->args, self.info->rets, v );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -143,6 +145,20 @@ namespace xiao::x86_64::inst
 
         [[nodiscard]] std::string to_string( ) const
         { return std::format( "call *{}", fmt_gpr( target, 64 ) ); }
+    };
+
+    struct Rets
+    {
+        support::Box< std::vector< PReg > > regs { };
+
+        void visit( this auto& self, auto& v )
+        { visit_call( *self.regs, { }, v ); }
+
+        void emit( MachBuffer< LabelUse >& buf ) const
+        { buf.emit_u8( 0xC3 ); }
+
+        [[nodiscard]] std::string to_string( ) const
+        { return "ret"; }
     };
 
     struct LoadExtName

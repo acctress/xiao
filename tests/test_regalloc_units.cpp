@@ -891,7 +891,7 @@ TEST_CASE( "live ranges add fixed segments for call clobbers", "[regalloc][range
     Hand h { 1, 1 };
     h.begin( 0 );
     h.b.push( xi::MovImm { .dst = r( 0 ), .imm = 4 } );
-    h.b.push( xi::Call { .name     = { }, .info = xiao::support::Box { xi::CallInfo { .args     = { }, .ret      = PReg::invalid( ), .clobbers = { x86_64::R8, x86_64::R11 } } } } );
+    h.b.push( xi::Call { .name     = { }, .info = xiao::support::Box { xi::CallInfo { .args     = { }, .rets     = { }, .clobbers = { x86_64::R8, x86_64::R11 } } } } );
     h.b.push( xi::movq_mr { x86_64::GprMem { Reg::from_preg( x86_64::RAX ) }, r( 0 ) } );
     h.b.push( xi::ret { } );
     h.end( { } );

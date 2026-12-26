@@ -46,10 +46,7 @@ namespace xiao::x86_64
             m_pending_edges.clear( );
             m_builder = codegen::VCodeBuilder< X86Inst > { };
 
-            std::vector< ir::Type > ret_tys;
-            if ( fn.sig.ret != ir::Type::unit ) ret_tys.push_back( fn.sig.ret );
-
-            m_sig = m_abi.compute( fn.sig.cc, fn.sig.params, ret_tys );
+            m_sig = m_abi.compute( fn.sig.cc, fn.sig.params, fn.sig.ret );
 
             m_value_regs.resize( fn.values.size( ) );
             for ( auto i { 0u }; i < fn.values.size( ); ++i ) m_value_regs[ i ] = alloc_vreg( fn.values[ i ].type );
@@ -512,15 +509,14 @@ namespace xiao::x86_64
 
         void lower_ret( const ir::IRInst& inst )
         {
-            if ( inst.ops_count > 0 )
+            std::vector< PReg > regs;
+            for ( uint16_t i { 0 }; i < inst.ops_count; ++i )
             {
-                assert( !m_sig.rets.empty( ) && m_sig.rets[ 0 ].is_reg( ) );
-
-                const auto src      = reg_for( m_fn->operands[ inst.ops_offset ] );
-                const auto ret_preg = m_sig.rets[ 0 ].reg( );
-
-                mov( Reg::from_preg( ret_preg ), src );
+                regs.push_back( m_sig.rets[ i ].reg( ) );
+                mov( Reg::from_preg( regs.back( ) ), reg_for( operand( inst, i ) ) );
             }
+
+            if ( regs.size( ) > 1 ) return m_builder.push( inst::Rets { support::Box { std::move( regs ) } } );
 
             if ( m_sret.valid( ) ) mov( Reg::from_preg( RAX ), m_sret );
 
@@ -1799,13 +1795,10 @@ namespace xiao::x86_64
             }
         }
 
-        void emit_call( const ir::IRInst& inst, const std::span< const ir::AbiParam > params, const ir::Type ret, const CallConv cc,
+        void emit_call( const ir::IRInst& inst, const std::span< const ir::AbiParam > params, const ir::RetTypes& ret, const CallConv cc,
                         const uint16_t first_arg, const CallTarget target, const bool variadic )
         {
-            std::vector< ir::Type > rets;
-            if ( ret != ir::Type::unit ) rets.push_back( ret );
-
-            const auto csig = m_abi.compute( cc, params, rets );
+            const auto csig = m_abi.compute( cc, params, ret );
 
             const auto arg = [ & ]( const std::size_t idx )
             {
@@ -1861,7 +1854,8 @@ namespace xiao::x86_64
                 args.push_back( RAX );
             }
 
-            const auto ret_preg = rets.empty( ) ? PReg::invalid( ) : csig.rets[ 0 ].reg( );
+            std::vector< PReg > rets;
+            for ( const auto& loc : csig.rets ) rets.push_back( loc.reg( ) );
 
             std::vector< PReg > clobbers;
             for ( const auto callee_env = env_for( cc ); const auto& cls : callee_env.preferred )
@@ -1869,7 +1863,7 @@ namespace xiao::x86_64
 
             support::Box info {
                 inst::CallInfo { .args            = std::move( args ),
-                                .ret             = ret_preg,
+                                .rets            = rets,
                                 .clobbers        = std::move( clobbers ),
                                 .cc              = cc,
                                 .stack_arg_bytes = csig.stack_arg_bytes }
@@ -1879,7 +1873,7 @@ namespace xiao::x86_64
             else
                 m_builder.push( inst::CallInd { .target = target.reg, .info = std::move( info ) } );
 
-            if ( ret_preg.valid( ) ) mov( reg_for( inst.result ), Reg::from_preg( ret_preg ) );
+            for ( uint32_t i { 0 }; i < rets.size( ); ++i ) mov( reg_for( { inst.result.id + i } ), Reg::from_preg( rets[ i ] ) );
         }
 
         void lower_call( const ir::IRInst& inst )

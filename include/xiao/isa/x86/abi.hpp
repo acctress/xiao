@@ -3,6 +3,8 @@
 #include <xiao/codegen/abi.hpp>
 #include <xiao/codegen/machenv.hpp>
 #include <xiao/isa/x86/inst/regs.hpp>
+#include <algorithm>
+#include <iterator>
 #include <utility>
 
 namespace xiao::x86_64
@@ -16,8 +18,15 @@ namespace xiao::x86_64
     inline constexpr PReg k_sysv_float_rets[]  = { XMM0, XMM1 };
     inline constexpr PReg k_win64_int_args[]   = { RCX, RDX, R8, R9 };
     inline constexpr PReg k_win64_float_args[] = { XMM0, XMM1, XMM2, XMM3 };
-    inline constexpr PReg k_win64_int_rets[]   = { RAX };
-    inline constexpr PReg k_win64_float_rets[] = { XMM0 };
+    inline constexpr PReg k_win64_int_rets[]   = { RAX, RDX };
+    inline constexpr PReg k_win64_float_rets[] = { XMM0, XMM1 };
+
+    //! @brief Whether every value fits in a return register. Both conventions have two of each class.
+    [[nodiscard]] inline bool returns_fit( const ir::RetTypes& rets ) noexcept
+    {
+        const auto floats = static_cast< std::size_t >( std::ranges::count_if( rets, ir::is_float ) );
+        return floats <= std::size( k_sysv_float_rets ) && rets.size( ) - floats <= std::size( k_sysv_int_rets );
+    }
 
     struct X86ABISpec final : ABISpec
     {
@@ -33,6 +42,17 @@ namespace xiao::x86_64
         }
 
     private:
+        static void assign_rets( ABISig& sig, const std::span< const ir::Type > rets, const std::span< const PReg > ints,
+                                 const std::span< const PReg > floats )
+        {
+            std::size_t next_int { }, next_float { };
+            for ( const auto ty : rets )
+            {
+                const auto reg = ir::is_float( ty ) ? floats[ next_float++ ] : ints[ next_int++ ];
+                sig.rets.push_back( { reg, ty } );
+            }
+        }
+
         [[nodiscard]] static ABISig compute_sysv( const std::span< const ir::AbiParam > params, const std::span< const ir::Type > rets )
         {
             ABISig sig;
@@ -82,14 +102,7 @@ namespace xiao::x86_64
 
             sig.stack_arg_bytes = static_cast< uint32_t >( stack_off );
 
-            for ( const auto ty : rets )
-            {
-                if ( ir::is_float( ty ) ) { sig.rets.push_back( { k_sysv_float_rets[ 0 ], ty } ); }
-                else
-                {
-                    sig.rets.push_back( { k_sysv_int_rets[ 0 ], ty } );
-                }
-            }
+            assign_rets( sig, rets, k_sysv_int_rets, k_sysv_float_rets );
 
             return sig;
         }
@@ -117,14 +130,7 @@ namespace xiao::x86_64
 
             sig.stack_arg_bytes = static_cast< uint32_t >( stack_off );
 
-            for ( const auto ty : rets )
-            {
-                if ( ir::is_float( ty ) ) { sig.rets.push_back( { k_win64_float_rets[ 0 ], ty } ); }
-                else
-                {
-                    sig.rets.push_back( { k_win64_int_rets[ 0 ], ty } );
-                }
-            }
+            assign_rets( sig, rets, k_win64_int_rets, k_win64_float_rets );
 
             return sig;
         }

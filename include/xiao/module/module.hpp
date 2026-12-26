@@ -41,7 +41,7 @@ namespace xiao::module
     struct Signature
     {
         std::vector< ir::AbiParam > params { };
-        ir::Type                    ret { ir::Type::unit };
+        ir::RetTypes                ret { };
         codegen::CallConv           cc { codegen::host_call_conv( ) };
         bool                        variadic { };
 

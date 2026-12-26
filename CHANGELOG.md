@@ -7,8 +7,6 @@ counts as a breaking change.
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-25
-
 ### Added
 
 - `ceil`, `floor`, `trunc`, `nearest` and `fcopysign` in the IR, the builder and the text form.
@@ -17,6 +15,20 @@ counts as a breaking change.
   result to `isa::lookup_host` for code that runs on this machine. `lookup_host( )` alone still makes code for
   any x86-64 CPU
 - `Flags::has_sse41`, which rounds with one instruction.
+- Functions and calls with more than one return value, up to two integers and two floats. Pass the types
+  as a list, return with `ret( { a, b } )` and read the later results of a call with `call_result`. More
+  values than that is a `CodegenError::Kind::Unsupported` error
+
+### Changed
+
+- **Breaking:** `ret` in `ir::IRSig`, `ir::ExtFunc`, `ir::ExtSig` and `module::Signature` is an
+  `ir::RetTypes` instead of an `ir::Type`. Code that passes one type still compiles. Code that reads it
+  needs `ret.empty( )` for `ret == Type::unit` and `ret[ 0 ]` for the type
+
+## [0.4.0] - 2026-12-25
+
+### Added
+
 - Strength reduction at `OptLevel::O1`: integer multiplication, division and remainder by a power of
   two become shifts and masks
 - Redundant load elimination at `OptLevel::O1`: within a block, a load of an address that was just

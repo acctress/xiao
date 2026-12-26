@@ -181,6 +181,19 @@ namespace xiao::reader
                 }
         }
 
+        bool parse_returns( ir::RetTypes& ret )
+        {
+            do {
+                ir::Type ty { };
+                if ( ret.size( ) == ir::RetTypes::max_size )
+                    return fail( m_tok.loc, std::format( "a function returns at most {} values", ir::RetTypes::max_size ) );
+                if ( !parse_type( ty ) ) return false;
+                ret.push_back( ty );
+            }
+            while ( accept( TokenType::comma ) );
+            return true;
+        }
+
         bool parse_sig( ast::Sig& sig )
         {
             if ( !expect( TokenType::lparen, "'('" ) ) return false;
@@ -195,7 +208,7 @@ namespace xiao::reader
                 if ( !accept( TokenType::comma ) ) break;
             }
             if ( !expect( TokenType::rparen, "')'" ) ) return false;
-            if ( accept( TokenType::arrow ) && !parse_type( sig.ret ) ) return false;
+            if ( accept( TokenType::arrow ) && !parse_returns( sig.ret ) ) return false;
             accept_cc( sig.cc );
             return true;
         }
@@ -351,6 +364,8 @@ namespace xiao::reader
             {
                 in.result = m_tok.value;
                 advance( );
+                while ( accept( TokenType::comma ) )
+                    if ( !expect_name( TokenType::value, in.more_results.emplace_back( ), "a result" ) ) return false;
                 if ( !expect( TokenType::equal, "'='" ) ) return false;
             }
 
@@ -427,7 +442,11 @@ namespace xiao::reader
                 }
                 case ret:
                     if ( m_tok.ty == TokenType::value || m_tok.ty == TokenType::number || m_tok.ty == TokenType::symbol )
-                        return parse_operands( in, 1 );
+                    {
+                        do
+                            if ( !parse_operands( in, 1 ) ) return false;
+                        while ( accept( TokenType::comma ) );
+                    }
                     return true;
                 case trap: return parse_trap( in.imm );
                 case trapz:
@@ -520,7 +539,7 @@ namespace xiao::reader
                 if ( !accept( TokenType::comma ) ) break;
             }
             if ( !expect( TokenType::rparen, "')'" ) ) return false;
-            if ( accept( TokenType::arrow ) && !parse_type( f.ret ) ) return false;
+            if ( accept( TokenType::arrow ) && !parse_returns( f.ret ) ) return false;
             accept_cc( f.cc );
             if ( !expect( TokenType::lbrace, "'{'" ) ) return false;
 

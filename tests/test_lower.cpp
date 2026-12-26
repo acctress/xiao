@@ -28,7 +28,7 @@ namespace {
     };
 
     template<typename Body>
-    [[nodiscard]] Lowered lower_fn(const Type ret, const std::vector<Type> &params, Body &&body,
+    [[nodiscard]] Lowered lower_fn(const ir::RetTypes ret, const std::vector<Type> &params, Body &&body,
                                    const CallConv cc = CallConv::WindowsFastcall, const bool check = true) {
         Lowered l;
         l.cc = cc;
@@ -934,7 +934,7 @@ TEST_CASE("lower colocated call is a direct call", "[lower][call]") {
     const auto calls = all_of<inst::Call>(l.vc);
     REQUIRE(calls.size( ) == 1);
     CHECK(calls[ 0 ]->info->args == std::vector< PReg > { RCX, RDX });
-    CHECK(calls[ 0 ]->info->ret == RAX);
+    CHECK(calls[ 0 ]->info->rets == std::vector< PReg > { RAX });
     CHECK(calls[ 0 ]->info->clobbers == std::vector< PReg > { RAX, RCX, RDX, R8, R9, R10, R11, XMM0, XMM1, XMM2, XMM3,
           XMM4, XMM5 });
     check_regalloc(l);
@@ -960,6 +960,15 @@ TEST_CASE("lower imported call loads the address then calls indirectly", "[lower
     check_regalloc(l);
 }
 
+TEST_CASE("lower keeps every return register live until the return", "[lower][abi]") {
+    const auto l = lower_fn({Type::i64, Type::f64, Type::i64}, {Type::i64, Type::f64},
+                            [](ir::IRBuilder &b, const Args &a) { b.ret({a[0], a[1], a[0]}); });
+    const auto rets = all_of<inst::Rets>(l.vc);
+    REQUIRE(rets.size( ) == 1);
+    CHECK(*rets[ 0 ]->regs == std::vector< PReg > { RAX, XMM0, RDX });
+    check_regalloc(l);
+}
+
 TEST_CASE("lower void call has no return register", "[lower][call]") {
     const auto l = lower_fn(Type::unit, {},
                             [](ir::IRBuilder &b, const Args &) {
@@ -969,7 +978,7 @@ TEST_CASE("lower void call has no return register", "[lower][call]") {
                                 b.ret();
                             });
     CHECK(listing( l.vc ) == Listing { "call u0:0", "ret" });
-    CHECK_FALSE(all_of< inst::Call >( l.vc )[ 0 ]->info->ret.valid( ));
+    CHECK(all_of< inst::Call >( l.vc )[ 0 ]->info->rets.empty( ));
     check_regalloc(l);
 }
 

@@ -740,7 +740,7 @@ TEST_CASE( "encode call records a pc relative reloc", "[x86][encode][relocs]" )
     Buffer buf;
     buf.emit_u8( 0x90 );
     X86Inst {
-        inst::Call { .name = { 0, 7 }, .info = xiao::support::Box { inst::CallInfo { .args = { RCX, RDX }, .ret = RAX } } }
+        inst::Call { .name = { 0, 7 }, .info = xiao::support::Box { inst::CallInfo { .args = { RCX, RDX }, .rets = { RAX } } } }
     }
         .emit( buf );
     const auto code = std::move( buf ).finish( );
@@ -820,7 +820,7 @@ TEST_CASE( "encode indirect call", "[x86][encode]" )
     CHECK( enc( inst::CallInd { .target = r( R11 ) }, { R11 } ) == Bytes { 0x41, 0xFF, 0xD3 } );
     CHECK( enc( inst::CallInd { .target = r( RSP ) }, { RSP } ) == Bytes { 0xFF, 0xD4 } );
     CHECK( enc( inst::CallInd { .target = r( R10 ),
-                                .info   = xiao::support::Box { inst::CallInfo { .args = { RCX, RDX, R8, R9 }, .ret = RAX } } },
+                                .info   = xiao::support::Box { inst::CallInfo { .args = { RCX, RDX, R8, R9 }, .rets = { RAX } } } },
                 { R10, RCX, RDX, R8, R9, RAX } )
            == Bytes { 0x41, 0xFF, 0xD2 } );
 }

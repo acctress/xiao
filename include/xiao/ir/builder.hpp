@@ -51,7 +51,7 @@ namespace xiao::ir
         [[nodiscard]] BlockRef add_block( std::initializer_list< const Type > param_types )
         { return add_block( std::span { param_types.begin( ), param_types.size( ) } ); }
 
-        [[nodiscard]] FuncRef import_function( const ExternalName name, const std::span< const AbiParam > params, const Type ret,
+        [[nodiscard]] FuncRef import_function( const ExternalName name, const std::span< const AbiParam > params, const RetTypes ret,
                                                const codegen::CallConv cc, const bool colocated, const bool variadic = false )
         {
             const auto id = static_cast< uint32_t >( m_ext_funcs.size( ) );
@@ -70,11 +70,11 @@ namespace xiao::ir
         }
 
         [[nodiscard]] FuncRef import_function( const ExternalName name, const std::initializer_list< const AbiParam > params,
-                                               const Type ret, const codegen::CallConv cc, const bool colocated,
+                                               const RetTypes ret, const codegen::CallConv cc, const bool colocated,
                                                const bool variadic = false )
         { return import_function( name, std::span { params.begin( ), params.size( ) }, ret, cc, colocated, variadic ); }
 
-        [[nodiscard]] SigRef import_signature( const std::span< const AbiParam > params, const Type ret, const codegen::CallConv cc,
+        [[nodiscard]] SigRef import_signature( const std::span< const AbiParam > params, const RetTypes ret, const codegen::CallConv cc,
                                                const bool variadic = false )
         {
             m_signatures.push_back( ExtSig { .ret           = ret,
@@ -86,7 +86,7 @@ namespace xiao::ir
             return SigRef { static_cast< uint32_t >( m_signatures.size( ) - 1 ) };
         }
 
-        [[nodiscard]] SigRef import_signature( const std::initializer_list< const AbiParam > params, const Type ret,
+        [[nodiscard]] SigRef import_signature( const std::initializer_list< const AbiParam > params, const RetTypes ret,
                                                const codegen::CallConv cc, const bool variadic = false )
         { return import_signature( std::span { params.begin( ), params.size( ) }, ret, cc, variadic ); }
 
@@ -95,9 +95,9 @@ namespace xiao::ir
 
         ValueRef call_indirect( const SigRef sig, const ValueRef callee, const std::span< const ValueRef > args )
         {
-            std::vector< ValueRef > ops { callee };
+            std::vector ops { callee };
             ops.insert( ops.end( ), args.begin( ), args.end( ) );
-            return emit( IROp::call_indirect, m_signatures[ sig.id ].ret, ops, sig.id );
+            return emit_call( IROp::call_indirect, m_signatures[ sig.id ].ret, ops, sig.id );
         }
 
         [[nodiscard]] GlobalValueRef create_global_value( const GlobalValueData& data )
@@ -450,10 +450,14 @@ namespace xiao::ir
         { emit_terminator( IROp::brif, then_block, else_block, cond, then_args, else_args ); }
 
         void ret( const ValueRef val = ValueRef { ~0u } )
+        { ret( std::span { &val, val.id != ~0u ? 1uz : 0uz } ); }
+
+        void ret( const std::initializer_list< const ValueRef > vals )
+        { ret( std::span { vals.begin( ), vals.size( ) } ); }
+
+        void ret( const std::span< const ValueRef > vals )
         {
-            if ( val.id != ~0u ) emit( IROp::ret, Type::unit, std::span { &val, 1 } );
-            else
-                emit( IROp::ret, Type::unit, { } );
+            emit( IROp::ret, Type::unit, vals );
             m_block_inst_ends[ m_cur.id ] = static_cast< uint32_t >( m_insts.size( ) );
         }
 
@@ -476,7 +480,15 @@ namespace xiao::ir
         }
 
         [[nodiscard]] ValueRef call( const FuncRef callee, const std::span< const ValueRef > args )
-        { return emit( IROp::call, m_ext_funcs[ callee.id ].ret, args, callee.id ); }
+        { return emit_call( IROp::call, m_ext_funcs[ callee.id ].ret, args, callee.id ); }
+
+        [[nodiscard]] ValueRef call_result( const ValueRef first, const uint32_t n ) const
+        {
+            const ValueRef v { first.id + n };
+            assert( v.id < m_values.size( ) && m_values[ v.id ].inst.id == m_values[ first.id ].inst.id
+                    && "[xiao::ir::IRBuilder::call_result] the call has fewer results" );
+            return v;
+        }
 
         [[nodiscard]] ValueRef load( const Type ty, const ValueRef addr, const int32_t offset = 0 )
         {
@@ -591,6 +603,14 @@ namespace xiao::ir
             m_insts.push_back( inst );
             if ( m_srclocs_on ) m_srclocs.push_back( m_srcloc );
             return vref;
+        }
+
+        ValueRef emit_call( const IROp op, const RetTypes ret, const std::span< const ValueRef > args, const uint64_t callee )
+        {
+            const auto inst  = InstRef { static_cast< uint32_t >( m_insts.size( ) ) };
+            const auto first = emit( op, ret.empty( ) ? Type::unit : ret[ 0 ], args, callee );
+            for ( auto i { 1uz }; i < ret.size( ); ++i ) ( void ) push_value( ret[ i ], inst );
+            return first;
         }
 
         [[nodiscard]] ValueRef emit_binop( const IROp op, const ValueRef a, const ValueRef b )

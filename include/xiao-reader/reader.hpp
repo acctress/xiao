@@ -234,7 +234,10 @@ namespace xiao::reader
                         if ( !bind( ps[ k ].name, m_b.block_param( m_blocks.back( ), static_cast< uint16_t >( k ) ), ps[ k ].loc ) )
                             return false;
                     for ( const auto& in : blk.insts )
+                    {
                         if ( !in.result.empty( ) ) m_names.insert( in.result );
+                        m_names.insert( in.more_results.begin( ), in.more_results.end( ) );
+                    }
                 }
                 return true;
             }
@@ -413,11 +416,16 @@ namespace xiao::reader
                 return true;
             }
 
-            bool result( const ast::Inst& in, const std::optional< ir::ValueRef > v )
+            bool result( const ast::Inst& in, const std::optional< ir::ValueRef > v, const std::size_t count = 1 )
             {
                 if ( in.result.empty( ) ) return true;
                 if ( !v ) return fail( in.loc, "this instruction has no result to name" );
-                return bind( in.result, *v, in.loc );
+                if ( in.more_results.size( ) >= count )
+                    return fail( in.loc, std::format( "{} names for {} result(s)", in.more_results.size( ) + 1, count ) );
+                if ( !bind( in.result, *v, in.loc ) ) return false;
+                for ( auto i { 0uz }; i < in.more_results.size( ); ++i )
+                    if ( !bind( in.more_results[ i ], m_b.call_result( *v, static_cast< uint32_t >( i + 1 ) ), in.loc ) ) return false;
+                return true;
             }
 
             bool need_type( const ast::Inst& in )
@@ -490,7 +498,7 @@ namespace xiao::reader
                         const auto& sig = m_import_sigs[ f->id ];
                         if ( !args( in.args, sig.params, v ) ) return false;
                         const auto r = m_b.call( *f, v );
-                        return result( in, sig.ret == ir::Type::unit ? std::nullopt : std::optional { r } );
+                        return result( in, sig.ret.empty( ) ? std::nullopt : std::optional { r }, sig.ret.size( ) );
                     }
                     case call_indirect:
                     {
@@ -500,7 +508,7 @@ namespace xiao::reader
                         for ( const auto& p : s.params ) hints.emplace_back( p.ty );
                         if ( !operands( in.args, hints, v ) ) return false;
                         const auto r = m_b.call_indirect( ir::SigRef { static_cast< uint32_t >( in.imm ) }, v[ 0 ], std::span { v }.subspan( 1 ) );
-                        return result( in, s.ret == ir::Type::unit ? std::nullopt : std::optional { r } );
+                        return result( in, s.ret.empty( ) ? std::nullopt : std::optional { r }, s.ret.size( ) );
                     }
                     case br:
                     {
@@ -536,9 +544,9 @@ namespace xiao::reader
                     }
                     case ret:
                     {
-                        const std::optional< ir::Type > hint[] = { m_f.ret };
-                        if ( !operands( in.args, hint, v ) ) return false;
-                        m_b.ret( v.empty( ) ? ir::ValueRef { ~0u } : v[ 0 ] );
+                        const std::vector< std::optional< ir::Type > > hints { m_f.ret.begin( ), m_f.ret.end( ) };
+                        if ( !operands( in.args, hints, v ) ) return false;
+                        m_b.ret( v );
                         return result( in, std::nullopt );
                     }
                     case trap: m_b.trap( static_cast< ir::TrapCode >( in.imm ) ); return result( in, std::nullopt );
