@@ -34,8 +34,21 @@ namespace xiao::x86_64
             return std::format( "stack slots need {} bytes, over the limit of {}", slots, k_max_stack_slot_bytes );
 
         const uint64_t vregs = uint64_t { Reg::pinned_count } + fn.values.size( ) + fn.operands.size( ) + fn.insts.size( );
-        if ( vregs > VReg::max_index ) return std::format( "function may need {} virtual registers, over the limit of {}", vregs, VReg::max_index );
+        if ( vregs > VReg::max_index )
+            return std::format( "function may need {} virtual registers, over the limit of {}", vregs, VReg::max_index );
 
+        return std::nullopt;
+    }
+
+    [[nodiscard]] inline std::optional< std::string > unsupported_returns( const ir::IRFunction& fn )
+    {
+        constexpr std::string_view advice = "more than two integers or two floats; return the rest through an sret pointer";
+
+        if ( !returns_fit( fn.sig.ret ) ) return std::format( "the function returns {}", advice );
+        for ( auto i { 0uz }; i < fn.ext_funcs.size( ); ++i )
+            if ( !returns_fit( fn.ext_funcs[ i ].ret ) ) return std::format( "fn{} returns {}", i, advice );
+        for ( auto i { 0uz }; i < fn.signatures.size( ); ++i )
+            if ( !returns_fit( fn.signatures[ i ].ret ) ) return std::format( "sig{} returns {}", i, advice );
         return std::nullopt;
     }
 
@@ -57,7 +70,11 @@ namespace xiao::x86_64
         std::expected< CompiledCode, CodegenError > compile_function( ir::IRFunction& fn ) const override
         {
             if ( auto limit = exceeded_limit( fn ) )
-                return std::unexpected( CodegenError { .kind = CodegenError::Kind::ImplLimitExceeded, .messages = { std::move( *limit ) } } );
+                return std::unexpected(
+                    CodegenError { .kind = CodegenError::Kind::ImplLimitExceeded, .messages = { std::move( *limit ) } } );
+
+            if ( auto returns = unsupported_returns( fn ) )
+                return std::unexpected( CodegenError { .kind = CodegenError::Kind::Unsupported, .messages = { std::move( *returns ) } } );
 
             const auto             env = env_for( fn.sig.cc );
             IRLowerer              lowerer { env, host_abi( ), flags( ) };

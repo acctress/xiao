@@ -4,8 +4,12 @@
 
 #pragma once
 
-#include <format>
+#include <array>
+#include <cassert>
+#include <cstddef>
 #include <cstdint>
+#include <format>
+#include <initializer_list>
 #include <utility>
 
 namespace xiao::ir
@@ -54,6 +58,53 @@ namespace xiao::ir
         { return { Type::ptr, ParamPurpose::byval, bytes }; }
 
         [[nodiscard]] friend constexpr bool operator== ( const AbiParam&, const AbiParam& ) = default;
+    };
+
+    //! @brief The types a function returns, in order
+    class RetTypes
+    {
+    public:
+        static constexpr std::size_t max_size = 8;
+
+        constexpr RetTypes( ) = default;
+
+        constexpr RetTypes( const Type ty ) noexcept
+        {
+            if ( ty != Type::unit ) push_back( ty );
+        }
+
+        constexpr RetTypes( const std::initializer_list< Type > types ) noexcept
+        {
+            for ( const auto ty : types ) push_back( ty );
+        }
+
+        constexpr void push_back( const Type ty ) noexcept
+        {
+            assert( ty != Type::unit && "[xiao::ir::RetTypes::push_back] unit is not a value" );
+            assert( m_size < max_size && "[xiao::ir::RetTypes::push_back] too many return types" );
+            m_types[ m_size++ ] = ty;
+        }
+
+        [[nodiscard]] constexpr std::size_t size( ) const noexcept
+        { return m_size; }
+
+        [[nodiscard]] constexpr bool empty( ) const noexcept
+        { return m_size == 0; }
+
+        [[nodiscard]] constexpr Type operator[] ( const std::size_t i ) const noexcept
+        { return m_types[ i ]; }
+
+        [[nodiscard]] constexpr const Type* begin( ) const noexcept
+        { return m_types.data( ); }
+
+        [[nodiscard]] constexpr const Type* end( ) const noexcept
+        { return m_types.data( ) + m_size; }
+
+        [[nodiscard]] friend constexpr bool operator== ( const RetTypes&, const RetTypes& ) = default;
+
+    private:
+        std::array< Type, max_size > m_types { };
+        uint8_t                      m_size { };
     };
 
     [[nodiscard]] constexpr bool is_int( const Type t ) noexcept

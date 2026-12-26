@@ -183,6 +183,8 @@ TEST_CASE( "x86 control flow has no register operands", "[x86][inst][operands]" 
     CHECK( ops_of( inst::Jmp { { 4 } } ).empty( ) );
     CHECK( ops_of( inst::Jcc { CC::NE, { 4 } } ).empty( ) );
     CHECK( ops_of( inst::ret { } ).empty( ) );
+    CHECK( ops_of( inst::Rets { xiao::support::Box { std::vector { RAX, RDX } } } )
+           == std::vector { fixed( RAX, OperandKind::Use ), fixed( RDX, OperandKind::Use ) } );
 }
 
 TEST_CASE( "x86 call operands are fixed argument uses and a fixed return def", "[x86][inst][operands]" )
@@ -190,7 +192,7 @@ TEST_CASE( "x86 call operands are fixed argument uses and a fixed return def", "
     const inst::Call call {
         .name = { 0, 2 },
         .info
-        = xiao::support::Box { inst::CallInfo { .args = { RCX, RDX, R8 }, .ret = RAX, .clobbers = { RAX, RCX, RDX, R8, R9, R10, R11 } } }
+        = xiao::support::Box { inst::CallInfo { .args = { RCX, RDX, R8 }, .rets = { RAX }, .clobbers = { RAX, RCX, RDX, R8, R9, R10, R11 } } }
     };
     CHECK( ops_of( call )
            == std::vector { fixed( RCX, OperandKind::Use ), fixed( RDX, OperandKind::Use ), fixed( R8, OperandKind::Use ),
@@ -201,14 +203,14 @@ TEST_CASE( "x86 call operands are fixed argument uses and a fixed return def", "
                .empty( ) );
     CHECK( ops_of( inst::Call {
                .name = { 0, 2 },
-               .info = xiao::support::Box { inst::CallInfo { .ret = RAX } }
+               .info = xiao::support::Box { inst::CallInfo { .rets = { RAX } } }
     } )
            == std::vector { fixed( RAX, OperandKind::Def ) } );
 }
 
 TEST_CASE( "x86 indirect call uses the target first", "[x86][inst][operands]" )
 {
-    CHECK( ops_of( inst::CallInd { .target = v( 200 ), .info = xiao::support::Box { inst::CallInfo { .args = { RCX }, .ret = RAX } } } )
+    CHECK( ops_of( inst::CallInd { .target = v( 200 ), .info = xiao::support::Box { inst::CallInfo { .args = { RCX }, .rets = { RAX } } } } )
            == std::vector { use( 200 ), fixed( RCX, OperandKind::Use ), fixed( RAX, OperandKind::Def ) } );
     CHECK( ops_of( inst::CallInd { .target = v( 200 ) } ) == std::vector { use( 200 ) } );
 }
@@ -241,6 +243,7 @@ TEST_CASE( "x86 get_operands appends to an existing list", "[x86][inst][operands
 TEST_CASE( "x86 is_term classifies terminators", "[x86][inst]" )
 {
     CHECK( X86Inst { inst::ret { } }.is_term( ) == MachTerminator::Ret );
+    CHECK( X86Inst { inst::Rets { } }.is_term( ) == MachTerminator::Ret );
     CHECK( X86Inst { inst::Jmp { { 0 } } }.is_term( ) == MachTerminator::Branch );
     CHECK( X86Inst {
                inst::Jcc { CC::E, { 0 } }
@@ -252,7 +255,7 @@ TEST_CASE( "x86 is_term classifies terminators", "[x86][inst]" )
     std::size_t terms { 0 };
     for ( const auto& i : every_kind( ) )
         if ( i.is_term( ) != MachTerminator::None ) ++terms;
-    CHECK( terms == 4 );
+    CHECK( terms == 5 );
 }
 
 TEST_CASE( "x86 is_call only for direct and indirect calls", "[x86][inst]" )
@@ -714,7 +717,7 @@ TEST_CASE( "x86 call payload is boxed and deep copied", "[x86][inst]" )
 {
     const inst::Call a {
         .name = { 0, 1 },
-        .info = xiao::support::Box { inst::CallInfo { .args = { RCX }, .ret = RAX, .clobbers = { RAX } } }
+        .info = xiao::support::Box { inst::CallInfo { .args = { RCX }, .rets = { RAX }, .clobbers = { RAX } } }
     };
     inst::Call b = a;
     CHECK( &*b.info != &*a.info );

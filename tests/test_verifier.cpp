@@ -1419,7 +1419,7 @@ TEST_CASE("verifier rejects ret whose value type differs from the signature", "[
             {
             b.ret( b.iconst( Type::i8, 1 ) );
             } )
-        == Errs { "ret: value type is i8, the function's signature wants i64" });
+        == Errs { "ret: value 0 is i8, the function's signature wants i64" });
 }
 
 TEST_CASE("verifier rejects a terminator before the end of a block", "[verifier]") {

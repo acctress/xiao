@@ -27,7 +27,8 @@ namespace xiao::opt
         {
             const auto& block = fn.blocks[ b ];
             for ( uint16_t p { }; p < block.params_count; ++p ) home[ fn.block_params[ block.params_offset + p ].id ] = b;
-            for ( uint32_t i { block.insts_offset }; i < block.insts_offset + block.insts_count; ++i ) home[ fn.insts[ i ].result.id ] = b;
+            for ( uint32_t i { block.insts_offset }; i < block.insts_offset + block.insts_count; ++i )
+                for ( uint32_t r { }; r < ir::result_count( fn, fn.insts[ i ] ); ++r ) home[ fn.insts[ i ].result.id + r ] = b;
         }
 
         const auto const_def = [ & ]( const ir::ValueRef value )

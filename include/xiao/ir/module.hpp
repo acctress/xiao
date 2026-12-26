@@ -41,7 +41,7 @@ namespace xiao::ir
         IRModule( const IRModule& )             = delete;
         IRModule& operator= ( const IRModule& ) = delete;
 
-        [[nodiscard]] FunctionRef declare( const std::string_view name, const Type ret, const std::span< const AbiParam > params = { },
+        [[nodiscard]] FunctionRef declare( const std::string_view name, const RetTypes ret, const std::span< const AbiParam > params = { },
                                            const codegen::CallConv cc = codegen::host_call_conv( ) )
         {
             auto*      fn = m_arena.alloc< IRFunction >( );
@@ -60,9 +60,9 @@ namespace xiao::ir
             return FunctionRef { id };
         }
 
-        [[nodiscard]] FunctionRef declare( const std::string_view name, const Type ret,
+        [[nodiscard]] FunctionRef declare( const std::string_view name, const RetTypes ret,
                                            const std::initializer_list< const AbiParam > params,
-                                           const codegen::CallConv                       cc     = codegen::host_call_conv( ) )
+                                           const codegen::CallConv                       cc = codegen::host_call_conv( ) )
         { return declare( name, ret, std::span { params.begin( ), params.size( ) }, cc ); }
 
         //! @brief Intern a string; returns a StringRef + view pair.
@@ -188,7 +188,7 @@ namespace xiao::ir
                         if ( k == 0 ) return Type::i64;
                         return other( static_cast< uint16_t >( 3 - k ) );
                     case IROp::store: return k == 0 ? std::optional { ty( op_at( in, 0 ) ) } : std::nullopt;
-                    case IROp::ret: return fn.sig.ret;
+                    case IROp::ret: return k < fn.sig.ret.size( ) ? std::optional { fn.sig.ret[ k ] } : std::nullopt;
                     case IROp::call:
                     {
                         const auto& e = fn.ext_funcs[ in.imm ];
@@ -270,30 +270,35 @@ namespace xiao::ir
                 return off ? std::format( "{:+}", off ) : std::string { };
             };
 
+            const auto returns = []( const RetTypes& ret )
+            {
+                std::string s;
+                for ( const auto t : ret ) s += std::format( "{} {}", s.empty( ) ? " ->" : ",", t );
+                return s;
+            };
+
             std::format_to( out, "define @{}(", string( fn.name ) );
             if ( !fn.blocks.empty( ) )
             {
                 const auto& entry = fn.blocks[ 0 ];
                 for ( uint16_t i { 0 }; i < entry.params_count; ++i )
                 {
-                    const auto p = fn.block_params[ entry.params_offset + i ];
+                    const auto p     = fn.block_params[ entry.params_offset + i ];
                     const auto param = i < fn.sig.params.size( ) ? fn.sig.params[ i ] : AbiParam { ty( p ) };
                     std::format_to( out, "{}%v{}: {}", i ? ", " : "", p.id, param );
                 }
             }
             else
                 for ( auto i { 0uz }; i < fn.sig.params.size( ); ++i ) std::format_to( out, "{}{}", i ? ", " : "", fn.sig.params[ i ] );
-            std::format_to( out, ")" );
-            if ( fn.sig.ret != Type::unit ) std::format_to( out, " -> {}", fn.sig.ret );
-            std::format_to( out, "{} {{\n", cc_suffix( fn.sig.cc ) );
+
+            std::format_to( out, "){}{} {{\n", returns( fn.sig.ret ), cc_suffix( fn.sig.cc ) );
 
             for ( auto si { 0uz }; si < fn.signatures.size( ); ++si )
             {
                 const auto& s = fn.signatures[ si ];
                 std::format_to( out, "    sig{} = ({}{})", si, types( s.params_offset, s.params_count ),
                                 s.variadic ? ( s.params_count ? ", ..." : "..." ) : "" );
-                if ( s.ret != Type::unit ) std::format_to( out, " -> {}", s.ret );
-                std::format_to( out, "{}\n", cc_suffix( s.cc ) );
+                std::format_to( out, "{}{}\n", returns( s.ret ), cc_suffix( s.cc ) );
             }
 
             for ( auto fi { 0uz }; fi < fn.ext_funcs.size( ); fi++ )
@@ -301,8 +306,7 @@ namespace xiao::ir
                 const auto& e = fn.ext_funcs[ fi ];
                 std::format_to( out, "    fn{} = {}@{}({}{})", fi, e.colocated ? "colocated " : "", names( e.name ),
                                 types( e.params_offset, e.params_count ), e.variadic ? ( e.params_count ? ", ..." : "..." ) : "" );
-                if ( e.ret != Type::unit ) std::format_to( out, " -> {}", e.ret );
-                std::format_to( out, "{}\n", cc_suffix( e.cc ) );
+                std::format_to( out, "{}{}\n", returns( e.ret ), cc_suffix( e.cc ) );
             }
 
             for ( auto si { 0uz }; si < fn.stack_slots.size( ); ++si )
@@ -340,8 +344,14 @@ namespace xiao::ir
                         return value( op_at( in, k ) );
                     };
 
-                    if ( inlined[ in.result.id ] )
-                        continue;
+                    const auto results = [ & ]( const RetTypes& ret )
+                    {
+                        std::string s;
+                        for ( auto k { 0uz }; k < ret.size( ); ++k ) s += std::format( "{}%v{}", k ? ", " : "", in.result.id + k );
+                        return s.empty( ) ? s : s + " = ";
+                    };
+
+                    if ( inlined[ in.result.id ] ) continue;
 
                     std::format_to( out, "    " );
                     switch ( in.op )
@@ -400,13 +410,13 @@ namespace xiao::ir
                         case IROp::call:
                         {
                             const auto& e = fn.ext_funcs[ in.imm ];
-                            std::format_to( out, "{}call @{}({})\n", e.ret != Type::unit ? res : std::string { }, names( e.name ),
+                            std::format_to( out, "{}call @{}({})\n", results( e.ret ), names( e.name ),
                                             list( fn.operands.subspan( in.ops_offset, in.ops_count ) ) );
                             break;
                         }
                         case IROp::call_indirect:
                             std::format_to( out, "{}call_indirect sig{}, {}({})\n",
-                                            fn.signatures[ in.imm ].ret != Type::unit ? res : std::string { }, in.imm, a( 0 ),
+                                            results( fn.signatures[ in.imm ].ret ), in.imm, a( 0 ),
                                             list( fn.operands.subspan( in.ops_offset + 1, in.ops_count - 1u ) ) );
                             break;
                         case IROp::br:
@@ -432,15 +442,19 @@ namespace xiao::ir
                             break;
                         }
                         case IROp::ret:
-                            if ( in.ops_count > 0 ) std::format_to( out, "return {}\n", a( 0 ) );
+                            if ( in.ops_count > 0 )
+                                std::format_to( out, "return {}\n", list( fn.operands.subspan( in.ops_offset, in.ops_count ) ) );
                             else
                                 std::format_to( out, "return\n" );
                             break;
                         case IROp::trap: std::format_to( out, "trap {}\n", trap_code( in ) ); break;
                         case IROp::f32const:
-                            std::format_to( out, "{}f32const {}\n", res, float_text( std::bit_cast< float >( static_cast< uint32_t >( in.imm ) ), in.imm ) );
+                            std::format_to( out, "{}f32const {}\n", res,
+                                            float_text( std::bit_cast< float >( static_cast< uint32_t >( in.imm ) ), in.imm ) );
                             break;
-                        case IROp::f64const: std::format_to( out, "{}f64const {}\n", res, float_text( std::bit_cast< double >( in.imm ), in.imm ) ); break;
+                        case IROp::f64const:
+                            std::format_to( out, "{}f64const {}\n", res, float_text( std::bit_cast< double >( in.imm ), in.imm ) );
+                            break;
                         case IROp::fadd:
                         case IROp::fsub:
                         case IROp::fmul:

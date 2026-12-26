@@ -16,14 +16,14 @@
 xiao (小, "small") compiles SSA IR to x86-64 machine code, either JIT into memory (`xiao-jit`) or
 as COFF object files (`xiao-object`). Its design follows [Cranelift](https://cranelift.dev).
 
-It covers integer and floating point code, SSA construction from variables, calls into C
-libraries (variadic functions, `sret` and `byval` structs), jump tables, traps, and a text form of
+It covers integer and floating point code, SSA construction from variables, multiple return
+values, calls into C libraries (variadic functions, `sret` and `byval` structs), jump tables, traps, and a text form of
 the IR that can be printed and read back. [`examples/`](examples) has a program that parses text
 IR and runs it.
 
 An optional optimizer folds constants, turns multiplication and division by powers of two into
 shifts, merges repeated computations and loads, moves invariant code out of loops and removes dead
-code before lowering. It is off by default; see [Optimization](#optimization).
+code before lowering. It is off by default; see [Optimisation](#optimisation).
 
 ## Example
 
@@ -111,8 +111,7 @@ no downloads). Tests fetch Catch2 and Zydis; pass `-DXIAO_DISASM=OFF` to skip Zy
 ## Status
 
 Early development; x86-64 only, Windows x64 and System V. Not yet supported: other targets,
-defining variadic functions, multiple return values, `fma`, atomics, ELF/Mach-O, TLS and unwind
-info. See the [changelog](CHANGELOG.md).
+defining variadic functions, `fma`, atomics, ELF/Mach-O, TLS and unwind info. See the [changelog](CHANGELOG.md).
 
 xiao follows [SemVer](https://semver.org): while `0.x`, breaking changes land only in minor
 releases. The stable API is the IR builder and module, `Context`, `isa::lookup_host`,

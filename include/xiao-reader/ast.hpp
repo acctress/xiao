@@ -44,17 +44,18 @@ namespace xiao::reader::ast
 
     struct Inst
     {
-        Location                  loc { };
-        std::string_view          result { };
-        ir::IROp                  op { };
-        std::optional< ir::Type > type { };
-        std::vector< Operand >    args { };
-        int64_t                   offset { };
-        uint64_t                  imm { };
-        Int                       integer { };
-        std::string_view          callee { };
-        bool                      colocated { };
-        std::vector< Target >     targets { };
+        Location                        loc { };
+        std::string_view                result { };
+        std::vector< std::string_view > more_results { };
+        ir::IROp                        op { };
+        std::optional< ir::Type >       type { };
+        std::vector< Operand >          args { };
+        int64_t                         offset { };
+        uint64_t                        imm { };
+        Int                             integer { };
+        std::string_view                callee { };
+        bool                            colocated { };
+        std::vector< Target >           targets { };
     };
 
     struct Param
@@ -75,7 +76,7 @@ namespace xiao::reader::ast
     struct Sig
     {
         std::vector< ir::AbiParam > params { };
-        ir::Type                    ret { ir::Type::unit };
+        ir::RetTypes                ret { };
         codegen::CallConv           cc { codegen::host_call_conv( ) };
         bool                        variadic { };
     };
@@ -99,7 +100,7 @@ namespace xiao::reader::ast
         std::string_view      name { };
         bool                  internal { };
         std::vector< Param >  params { };
-        ir::Type              ret { ir::Type::unit };
+        ir::RetTypes          ret { };
         codegen::CallConv     cc { codegen::host_call_conv( ) };
         std::vector< Sig >    sigs { };
         std::vector< Import > imports { };

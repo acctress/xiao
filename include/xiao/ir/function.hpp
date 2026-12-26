@@ -20,7 +20,7 @@ namespace xiao::ir
     //! @returns The return type and a flat parameter type list.
     struct IRSig
     {
-        Type                  ret { };
+        RetTypes              ret { };
         std::span< AbiParam > params { };
         codegen::CallConv     cc { codegen::host_call_conv( ) };
     };
@@ -29,7 +29,7 @@ namespace xiao::ir
     struct ExtFunc
     {
         ExternalName      name { };
-        Type              ret { };
+        RetTypes          ret { };
         uint32_t          params_offset { };
         uint16_t          params_count { };
         codegen::CallConv cc { };
@@ -39,7 +39,7 @@ namespace xiao::ir
 
     struct ExtSig
     {
-        Type              ret { };
+        RetTypes          ret { };
         uint32_t          params_offset { };
         uint16_t          params_count { };
         codegen::CallConv cc { };
@@ -80,6 +80,15 @@ namespace xiao::ir
         std::span< StackSlotData >   stack_slots { };
         std::span< uint32_t >        srclocs { };
     };
+
+    //! @brief How many consecutive values `inst` defines, starting at `inst.result`
+    [[nodiscard]] inline uint32_t result_count( const IRFunction& fn, const IRInst& inst ) noexcept
+    {
+        std::size_t n { 1 };
+        if ( inst.op == IROp::call ) n = fn.ext_funcs[ inst.imm ].ret.size( );
+        if ( inst.op == IROp::call_indirect ) n = fn.signatures[ inst.imm ].ret.size( );
+        return n > 1 ? static_cast< uint32_t >( n ) : 1;
+    }
 
     struct BranchArgs
     {
