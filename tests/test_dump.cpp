@@ -36,6 +36,7 @@ TEST_CASE( "dump to_string covers every section kind", "[dump]" )
 {
     CHECK( object::to_string( SectionKind::Text ) == "code" );
     CHECK( object::to_string( SectionKind::ReadOnlyData ) == "read-only data" );
+    CHECK( object::to_string( SectionKind::RelocatedReadOnlyData ) == "relocated read-only data" );
     CHECK( object::to_string( SectionKind::Data ) == "writable data" );
     CHECK( object::to_string( SectionKind::UninitialisedData ) == "zero fill" );
     CHECK( object::to_string( static_cast< SectionKind >( 200 ) ) == "?" );

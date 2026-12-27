@@ -14,7 +14,7 @@
 </p>
 
 xiao (小, "small") compiles SSA IR to x86-64 machine code, either JIT into memory (`xiao-jit`) or
-as COFF object files (`xiao-object`). Its design follows [Cranelift](https://cranelift.dev).
+as COFF or ELF object files (`xiao-object`). Its design follows [Cranelift](https://cranelift.dev).
 
 It covers integer and floating point code, SSA construction from variables, multiple return
 values, calls into C libraries (variadic functions, `sret` and `byval` structs), jump tables, traps, and a text form of
@@ -113,7 +113,7 @@ no downloads). Tests fetch Catch2 and Zydis; pass `-DXIAO_DISASM=OFF` to skip Zy
 | `include/xiao/regalloc` | Register allocator |
 | `include/xiao/module` | Declarations, data objects, `Module` interface |
 | `include/xiao-jit` | JIT module |
-| `include/xiao-object` | COFF object module |
+| `include/xiao-object` | COFF and ELF object module |
 | `include/xiao-frontend` | SSA construction from variables |
 | `include/xiao-reader` | Text IR reader |
 | `include/xiao-disasm` | Optional Zydis disassembler |

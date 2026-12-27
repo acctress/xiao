@@ -5,6 +5,7 @@
 #include <xiao/codegen/reloc.hpp>
 #include <xiao/module/module.hpp>
 #include <xiao-object/coff.hpp>
+#include <xiao-object/elf.hpp>
 #include <xiao-object/object.hpp>
 
 #include <array>
@@ -26,6 +27,7 @@ namespace xiao::object
     enum class ObjectFormat : uint8_t
     {
         Coff,
+        Elf,
     };
 
     class ObjectBuilder
@@ -61,6 +63,7 @@ namespace xiao::object
             switch ( m_format )
             {
                 case ObjectFormat::Coff: return coff::write( m_object );
+                case ObjectFormat::Elf: return elf::write( m_object );
             }
             return { };
         }
@@ -133,9 +136,9 @@ namespace xiao::object
             const auto  section = section_for( SectionKind::Text );
             const auto  offset  = m_object.append( section, code.code, code.alignment );
 
-            m_functions[ id.id ] = Placement { section, offset };
+            m_functions[ id.id ] = Placement { section, offset, static_cast< uint32_t >( code.code.size( ) ) };
             for ( const auto& r : code.relocs ) m_relocs.push_back( { section, offset + r.offset, r.target, r.kind, r.addend } );
-            if ( !code.unwind_info.empty( ) )
+            if ( m_builder.m_format == ObjectFormat::Coff && !code.unwind_info.empty( ) )
                 m_unwind.push_back( { id, static_cast< uint32_t >( code.code.size( ) ), code.unwind_info } );
             return { };
         }
@@ -166,12 +169,15 @@ namespace xiao::object
             }
             else
             {
-                section = section_for( decl.writable ? SectionKind::Data : SectionKind::ReadOnlyData );
-                offset  = bytes ? m_object.append( section, *bytes, align )
-                                : m_object.append( section, std::vector< uint8_t >( data.size( ), 0 ), align );
+                const bool relocated = has_relocs && m_builder.m_format == ObjectFormat::Elf;
+                section              = section_for( decl.writable ? SectionKind::Data
+                                                    : relocated   ? SectionKind::RelocatedReadOnlyData
+                                                                  : SectionKind::ReadOnlyData );
+                offset               = bytes ? m_object.append( section, *bytes, align )
+                                             : m_object.append( section, std::vector< uint8_t >( data.size( ), 0 ), align );
             }
 
-            m_data[ id.id ] = Placement { section, offset };
+            m_data[ id.id ] = Placement { section, offset, static_cast< uint32_t >( data.size( ) ) };
 
             for ( const auto& r : data.function_relocs( ) )
                 m_relocs.push_back( { section, offset + r.offset, data.function_decls( )[ r.func.id ], codegen::RelocKind::Abs8, 0 } );
@@ -233,6 +239,7 @@ namespace xiao::object
         {
             uint32_t section { };
             uint32_t offset { };
+            uint32_t size { };
         };
 
         struct PendingReloc
@@ -265,7 +272,9 @@ namespace xiao::object
                 const auto at     = m_object.append( xdata, info, 4 );
                 const auto entry  = m_object.append( pdata, std::vector< uint8_t >( 12, 0 ), 4 );
                 const auto field  = [ & ]( const uint32_t offset, const uint32_t to, const int64_t addend )
-                { m_object.add_reloc( pdata, { entry + offset, to, RelocationKind::ImageRel32, addend } ); };
+                {
+                    m_object.add_reloc( pdata, { entry + offset, to, RelocationKind::ImageRel32, addend } );
+                };
 
                 field( 0, symbol, 0 );
                 field( 4, symbol, code_size );
@@ -282,6 +291,7 @@ namespace xiao::object
                 .section     = where.section,
                 .value       = where.offset,
                 .is_function = is_function,
+                .size        = where.size,
             };
         }
 
@@ -293,7 +303,10 @@ namespace xiao::object
             switch ( kind )
             {
                 case SectionKind::Text: slot = m_object.add_section( ".text", kind, 16 ); break;
-                case SectionKind::ReadOnlyData: slot = m_object.add_section( ".rdata", kind, 1 ); break;
+                case SectionKind::ReadOnlyData:
+                    slot = m_object.add_section( m_builder.m_format == ObjectFormat::Elf ? ".rodata" : ".rdata", kind, 1 );
+                    break;
+                case SectionKind::RelocatedReadOnlyData: slot = m_object.add_section( ".data.rel.ro", kind, 1 ); break;
                 case SectionKind::Data: slot = m_object.add_section( ".data", kind, 8 ); break;
                 case SectionKind::UninitialisedData: slot = m_object.add_section( ".bss", kind, 8 ); break;
             }
@@ -303,7 +316,7 @@ namespace xiao::object
         ObjectBuilder                              m_builder;
         module::ModuleDeclarations                 m_decls { };
         Object                                     m_object { };
-        std::array< std::optional< uint32_t >, 4 > m_sections { };
+        std::array< std::optional< uint32_t >, 5 > m_sections { };
         std::vector< std::optional< Placement > >  m_functions { };
         std::vector< std::optional< Placement > >  m_data { };
         std::vector< PendingReloc >                m_relocs { };

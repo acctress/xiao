@@ -24,6 +24,9 @@ counts as a breaking change.
 - Windows x64 unwind info for compiled functions. `JITModule` registers it with Windows and
   `ObjectModule` writes it to `.pdata` and `.xdata`, so C++ exceptions, SEH and debuggers can go through
   xiao functions
+- ELF64 relocatable objects, with `ObjectFormat::Elf`. The code is not position independent, so link it with
+  `-no-pie`
+- `Symbol::size` in the object model, written to the ELF symbol table
 
 ### Changed
 

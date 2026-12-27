@@ -28,6 +28,7 @@ namespace xiao::object
     {
         Text,
         ReadOnlyData,
+        RelocatedReadOnlyData,
         Data,
         UninitialisedData
     };
@@ -60,6 +61,7 @@ namespace xiao::object
         uint32_t    section { };
         uint32_t    value { };
         bool        is_function { };
+        uint32_t    size { };
     };
 
     class Object
