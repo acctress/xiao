@@ -18,6 +18,9 @@ counts as a breaking change.
 - Functions and calls with more than one return value, up to two integers and two floats. Pass the types
   as a list, return with `ret( { a, b } )` and read the later results of a call with `call_result`. More
   values than that is a `CodegenError::Kind::Unsupported` error
+- `JITModule::lookup_address`, which finds the function, trap code and source location of an address in
+  compiled code, such as the address of a crash
+- `CompiledCode::srclocs`, the source location of each range of code, from `IRBuilder::set_srcloc`
 
 ### Changed
 

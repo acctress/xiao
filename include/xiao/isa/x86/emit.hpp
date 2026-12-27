@@ -164,6 +164,7 @@ namespace xiao::x86_64
             {
                 const auto i_idx        = block.insts_offset + ii;
                 const auto [ off, cnt ] = vcode.operand_ranges[ i_idx ];
+                buf.set_srcloc( vcode.srclocs[ i_idx ] );
 
                 const auto edits_end = std::find_if( edit, allocs.edits.end( ),
                                                      [ & ]( const regalloc::Edit& e ) { return e.point != regalloc::before( i_idx ); } );

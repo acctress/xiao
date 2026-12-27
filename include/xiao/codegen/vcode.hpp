@@ -27,7 +27,7 @@ namespace xiao::codegen
         uint32_t insts_offset { };
         uint32_t insts_count { };
         uint32_t succs_offset { };
-        uint32_t  succs_count { };
+        uint32_t succs_count { };
         uint32_t params_offset { };
         uint16_t params_count { };
     };
@@ -39,6 +39,7 @@ namespace xiao::codegen
         std::vector< I >                               insts;
         std::vector< MachOperand >                     operands;
         std::vector< std::pair< uint32_t, uint32_t > > operand_ranges;
+        std::vector< uint32_t >                        srclocs;
         std::vector< VCodeBlock >                      blocks;
         std::vector< VReg >                            block_params;
         std::vector< VReg >                            branch_block_args;
@@ -91,6 +92,10 @@ namespace xiao::codegen
         void switch_to_block( const BlockId block )
         { m_cur = block; }
 
+        //! @brief Set the source location of the instructions pushed from here on, or `~0u` for none
+        void set_srcloc( const uint32_t loc )
+        { m_srcloc = loc; }
+
         //! @brief Push an instruction into the current block
         void push( I inst )
         {
@@ -99,6 +104,7 @@ namespace xiao::codegen
             const auto ops_count = static_cast< uint32_t >( m_operands.size( ) ) - ops_offset;
 
             m_operand_ranges.emplace_back( ops_offset, ops_count );
+            m_srclocs.push_back( m_srcloc );
             m_insts.push_back( std::move( inst ) );
         }
 
@@ -109,6 +115,7 @@ namespace xiao::codegen
                 .insts             = std::move( m_insts ),
                 .operands          = std::move( m_operands ),
                 .operand_ranges    = std::move( m_operand_ranges ),
+                .srclocs           = std::move( m_srclocs ),
                 .blocks            = std::move( m_blocks ),
                 .block_params      = std::move( m_block_params ),
                 .branch_block_args = std::move( m_branch_block_args ),
@@ -126,11 +133,13 @@ namespace xiao::codegen
         }
 
     private:
-        BlockId m_cur { };
+        BlockId  m_cur { };
+        uint32_t m_srcloc { ~0u };
 
         std::vector< I >                               m_insts;
         std::vector< MachOperand >                     m_operands;
         std::vector< std::pair< uint32_t, uint32_t > > m_operand_ranges;
+        std::vector< uint32_t >                        m_srclocs;
         std::vector< VCodeBlock >                      m_blocks;
         std::vector< VReg >                            m_block_params;
         std::vector< VReg >                            m_branch_block_args;

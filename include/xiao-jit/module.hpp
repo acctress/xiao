@@ -12,7 +12,9 @@
 #include <cstdint>
 #include <cstring>
 #include <expected>
+#include <iterator>
 #include <limits>
+#include <map>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -21,6 +23,15 @@
 
 namespace xiao::jit
 {
+    //! @brief What `JITModule::lookup_address` knows about an address in compiled code
+    struct CodeLocation
+    {
+        module::FuncId                func { };
+        uint32_t                      offset { };
+        std::optional< ir::TrapCode > trap { };
+        std::optional< uint32_t >     srcloc { };
+    };
+
     class JITModule final : public module::Module
     {
     public:
@@ -70,7 +81,12 @@ namespace xiao::jit
             if ( !ptr ) return std::unexpected( ptr.error( ) );
 
             std::memcpy( *ptr, code.code.data( ), code.code.size( ) );
-            m_compiled[ id.id ] = Blob { .ptr = *ptr, .size = code.code.size( ), .relocs = code.relocs, .finalised = false };
+            m_compiled[ id.id ] = Blob { .ptr       = *ptr,
+                                         .size      = code.code.size( ),
+                                         .relocs    = code.relocs,
+                                         .traps     = code.traps,
+                                         .srclocs   = code.srclocs,
+                                         .finalised = false };
             m_pending_funcs.push_back( id );
             return { };
         }
@@ -120,8 +136,12 @@ namespace xiao::jit
             for ( const auto [ id ] : m_pending_data )
                 if ( const auto r = perform_relocations( *m_data[ id ] ); !r ) return r;
 
-            for ( const auto [ id ] : m_pending_funcs ) m_compiled[ id ]->finalised = true;
-            for ( const auto [ id ] : m_pending_data ) m_data[  id ]->finalised = true;
+            for ( const auto [ id ] : m_pending_funcs )
+            {
+                m_compiled[ id ]->finalised = true;
+                m_by_address.emplace( m_compiled[ id ]->ptr, module::FuncId { id } );
+            }
+            for ( const auto [ id ] : m_pending_data ) m_data[ id ]->finalised = true;
             m_pending_funcs.clear( );
             m_pending_data.clear( );
 
@@ -138,6 +158,28 @@ namespace xiao::jit
             return reinterpret_cast< F* >( m_compiled[ id.id ]->ptr );
         }
 
+        //! @brief Find the finalised function that contains `address`, and the trap and source location there
+        //! @note For a return address, pass the address minus one, so that the result describes the call
+        [[nodiscard]] std::optional< CodeLocation > lookup_address( const void* const address ) const noexcept
+        {
+            const auto* pc    = static_cast< const std::byte* >( address );
+            const auto  after = m_by_address.upper_bound( pc );
+            if ( after == m_by_address.begin( ) ) return std::nullopt;
+
+            const auto [ start, func ] = *std::prev( after );
+            const auto& blob           = *m_compiled[ func.id ];
+            if ( pc >= start + blob.size ) return std::nullopt;
+
+            CodeLocation where { .func = func, .offset = static_cast< uint32_t >( pc - start ) };
+
+            const auto trap = std::ranges::lower_bound( blob.traps, where.offset, { }, &codegen::TrapSite::offset );
+            if ( trap != blob.traps.end( ) && trap->offset == where.offset ) where.trap = trap->code;
+
+            const auto next = std::ranges::upper_bound( blob.srclocs, where.offset, { }, &codegen::SrcLocSite::offset );
+            if ( next != blob.srclocs.begin( ) && std::prev( next )->loc != ~0u ) where.srcloc = std::prev( next )->loc;
+            return where;
+        }
+
         [[nodiscard]] std::span< std::byte > get_finalised_data( const module::DataId id ) const
         {
             assert( id.id < m_data.size( ) && m_data[ id.id ] && m_data[ id.id ]->finalised
@@ -148,10 +190,12 @@ namespace xiao::jit
     private:
         struct Blob
         {
-            std::byte*                    ptr { };
-            std::size_t                   size { };
-            std::vector< codegen::Reloc > relocs { };
-            bool                          finalised { };
+            std::byte*                         ptr { };
+            std::size_t                        size { };
+            std::vector< codegen::Reloc >      relocs { };
+            std::vector< codegen::TrapSite >   traps { };
+            std::vector< codegen::SrcLocSite > srclocs { };
+            bool                               finalised { };
         };
 
         [[nodiscard]] const void* lookup_symbol( const std::string_view name ) const
@@ -220,15 +264,16 @@ namespace xiao::jit
             return { };
         }
 
-        JITBuilder                           m_builder;
-        module::ModuleDeclarations           m_decls { };
-        Region                               m_region { };
-        Memory                               m_code { Protection::Executable, &m_region };
-        Memory                               m_readonly { Protection::ReadOnly, &m_region };
-        Memory                               m_writable { Protection::Writable, &m_region };
-        std::vector< std::optional< Blob > > m_compiled { };
-        std::vector< std::optional< Blob > > m_data { };
-        std::vector< module::FuncId >        m_pending_funcs { };
-        std::vector< module::DataId >        m_pending_data { };
+        JITBuilder                                   m_builder;
+        module::ModuleDeclarations                   m_decls { };
+        Region                                       m_region { };
+        Memory                                       m_code { Protection::Executable, &m_region };
+        Memory                                       m_readonly { Protection::ReadOnly, &m_region };
+        Memory                                       m_writable { Protection::Writable, &m_region };
+        std::vector< std::optional< Blob > >         m_compiled { };
+        std::vector< std::optional< Blob > >         m_data { };
+        std::vector< module::FuncId >                m_pending_funcs { };
+        std::vector< module::DataId >                m_pending_data { };
+        std::map< const std::byte*, module::FuncId > m_by_address { };
     };
 } // namespace xiao::jit
