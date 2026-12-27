@@ -15,6 +15,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+  CCACHE_COMPILERCHECK: "%compiler% --version"
+  CCACHE_MAXSIZE: 500M
+
 jobs:
   windows:
     name: windows (${{ matrix.preset }})
@@ -29,9 +35,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Ninja and a current LLVM
+      - name: Install Ninja, ccache and a current LLVM
         run: |
-          choco install ninja --no-progress -y
+          choco install ninja ccache --no-progress -y
           choco upgrade llvm --no-progress -y
 
       - name: Show toolchain
@@ -39,11 +45,23 @@ jobs:
           clang++ --version
           cmake --version
           ninja --version
+          ccache --version
+
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.preset }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.preset }}-
 
       - name: Configure, build and test
         env:
           CTEST_PARALLEL_LEVEL: 4
-        run: cmake --workflow --preset ${{ matrix.preset }}
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+        run: |
+          ccache --zero-stats
+          cmake --workflow --preset ${{ matrix.preset }}
+          ccache --show-stats
 
   linux:
     name: linux (${{ matrix.preset }}, experimental)
@@ -56,16 +74,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Ninja
-        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Install Ninja and ccache
+        run: sudo apt-get update && sudo apt-get install -y ninja-build ccache
 
       - name: Show toolchain
         run: |
           g++-14 --version
           cmake --version
           ninja --version
+          ccache --version
+
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.preset }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.preset }}-
 
       - name: Configure, build and test
         env:
           CTEST_PARALLEL_LEVEL: 4
-        run: cmake --workflow --preset ${{ matrix.preset }}
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+        run: |
+          ccache --zero-stats
+          cmake --workflow --preset ${{ matrix.preset }}
+          ccache --show-stats
