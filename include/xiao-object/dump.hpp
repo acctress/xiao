@@ -17,6 +17,7 @@ namespace xiao::object
         {
             case SectionKind::Text: return "code";
             case SectionKind::ReadOnlyData: return "read-only data";
+            case SectionKind::RelocatedReadOnlyData: return "relocated read-only data";
             case SectionKind::Data: return "writable data";
             case SectionKind::UninitialisedData: return "zero fill";
         }
@@ -69,10 +70,10 @@ namespace xiao::object
         std::format_to( o, "\n  symbols\n" );
         for ( std::size_t i { 0 }; i < symbols.size( ); ++i )
         {
-            const auto& [ name, scope, section, value, is_function ] = symbols[ i ];
+            const auto& [ name, scope, section, value, is_function, size ] = symbols[ i ];
             const auto where
                 = scope == SymbolScope::Undefined ? std::string { "-" } : std::format( "{}+{:#x}", sections[ section ].name, value );
-            std::format_to( o, "    [{}] {:<{}}  {:<9}  {:<{}}  {}\n", i,  name, name_width, to_string( scope ), where, section_width + 8,
+            std::format_to( o, "    [{}] {:<{}}  {:<9}  {:<{}}  {}\n", i, name, name_width, to_string( scope ), where, section_width + 8,
                             is_function ? "function" : "data" );
         }
 

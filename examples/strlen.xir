@@ -9,3 +9,17 @@ l(%n: i64):
 done:
 	return %n
 }
+
+define @add(%a: i64, %b: i64) -> i64 {
+entry:
+    %sum = iadd %a, %b
+    return %sum
+}
+
+define @main() -> i64 {
+entry:
+    %a = iconst.i64 56
+    %b = iconst.i64 845
+    %res = call @add(%a, %b)
+    return %res
+}

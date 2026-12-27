@@ -579,7 +579,7 @@ TEST_CASE( "coff multiple sections are laid out in order with four byte alignmen
 
 TEST_CASE( "coff byte writer encodes little endian and pads", "[coff]" )
 {
-    object::coff::ByteWriter w;
+    object::ByteWriter w;
     w.u8( 0xAB );
     w.u16( 0x1234 );
     w.u32( 0xDEADBEEF );
@@ -606,7 +606,7 @@ TEST_CASE( "coff string table offsets include the size field and deduplicate", "
     CHECK( t.add( "first_long_name" ) == 4 );
     CHECK( t.add( "" ) == 4 + 16 + 7 );
     CHECK( t.add( "" ) == 4 + 16 + 7 );
-    object::coff::ByteWriter w;
+    object::ByteWriter w;
     t.write( w );
     const auto out = std::move( w ).take( );
     REQUIRE( out.size( ) == 4 + 16 + 7 + 1 );
@@ -619,7 +619,7 @@ TEST_CASE( "coff string table offsets include the size field and deduplicate", "
 TEST_CASE( "coff empty string table is just its size", "[coff]" )
 {
     const object::coff::StringTable t;
-    object::coff::ByteWriter        w;
+    object::ByteWriter              w;
     t.write( w );
     CHECK( std::move( w ).take( ) == std::vector< uint8_t > { 4, 0, 0, 0 } );
 }

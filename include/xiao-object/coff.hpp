@@ -1,5 +1,6 @@
 #pragma once
 
+#include <xiao-object/byte_writer.hpp>
 #include <xiao-object/object.hpp>
 
 #include <bit>
@@ -69,62 +70,13 @@ namespace xiao::object::coff
         switch ( s.kind )
         {
             case SectionKind::Text: return scn_cnt_code | scn_mem_execute | scn_mem_read | align;
-            case SectionKind::ReadOnlyData: return scn_cnt_initialized_data | scn_mem_read | align;
+            case SectionKind::ReadOnlyData:
+            case SectionKind::RelocatedReadOnlyData: return scn_cnt_initialized_data | scn_mem_read | align;
             case SectionKind::Data: return scn_cnt_initialized_data | scn_mem_read | scn_mem_write | align;
             case SectionKind::UninitialisedData: return scn_cnt_uninitialized_data | scn_mem_read | scn_mem_write | align;
         }
         return 0;
     }
-
-    class ByteWriter
-    {
-    public:
-        void u8( const uint8_t v )
-        { m_out.push_back( v ); }
-
-        void u16( const uint16_t v )
-        { put( v ); }
-
-        void u32( const uint32_t v )
-        { put( v ); }
-
-        void bytes( const std::span< const uint8_t > b )
-        { m_out.insert( m_out.end( ), b.begin( ), b.end( ) ); }
-
-        void zeros( const std::size_t n )
-        { m_out.resize( m_out.size( ) + n, 0 ); }
-
-        void pad_to( const std::size_t offset )
-        {
-            assert( m_out.size( ) <= offset && "[xiao::object::coff::ByteWriter::pad_to] layout and output disagree" );
-            m_out.resize( offset, 0 );
-        }
-
-        void name8( const std::string_view s )
-        {
-            assert( s.size( ) <= 8 );
-            bytes( { reinterpret_cast< const uint8_t* >( s.data( ) ), s.size( ) } );
-            zeros( 8 - s.size( ) );
-        }
-
-        [[nodiscard]] std::size_t size( ) const noexcept
-        { return m_out.size( ); }
-
-        [[nodiscard]] std::vector< uint8_t > take( ) &&
-        { return std::move( m_out ); }
-
-    private:
-        template < typename T >
-        void put( const T v )
-        {
-            static_assert( std::endian::native == std::endian::little );
-            uint8_t raw[ sizeof( T ) ];
-            std::memcpy( raw, &v, sizeof( T ) );
-            bytes( raw );
-        }
-
-        std::vector< uint8_t > m_out { };
-    };
 
     //! String table: a u32 size that includes itself, then NUL-terminated names:
     //! https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#coff-string-table
@@ -341,7 +293,7 @@ namespace xiao::object::coff
         //! Symbol records, section numbers are 1 based and 0 means undefined:
         //! https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#coff-symbol-table
         //! https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#section-number-values
-        for ( const auto& [ name, scope, section, value, is_function ] : symbols )
+        for ( const auto& [ name, scope, section, value, is_function, size ] : symbols )
         {
             const bool defined = scope != SymbolScope::Undefined;
             assert( ( !defined || section < sections.size( ) ) && "[xiao::object::coff::write] symbol in an unknown section" );

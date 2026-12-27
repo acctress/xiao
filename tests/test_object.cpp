@@ -672,6 +672,24 @@ TEST_CASE( "object module data relocations are abs64 at the data offset", "[obje
     CHECK( find_section( obj, ".rdata" )->relocs.empty( ) );
 }
 
+TEST_CASE( "object module keeps relocated read only data in rdata for coff", "[object]" )
+{
+    Obj        o;
+    const auto g   = o.constant( "g", 1, Linkage::Local );
+    const auto tbl = o.data( "tbl", Linkage::Export, false );
+    {
+        module::DataDescription d;
+        d.define( std::vector< uint8_t >( 8, 0 ) );
+        d.write_function_addr( 0, o.mod.declare_func_in_data( g, d ) );
+        REQUIRE( o.mod.define_data( tbl, d ).has_value( ) );
+    }
+    const auto  p     = o.finish( );
+    const auto* rdata = find_section( p.object( ), ".rdata" );
+    REQUIRE( rdata != nullptr );
+    CHECK( rdata->relocs.size( ) == 1 );
+    CHECK( find_section( p.object( ), ".data.rel.ro" ) == nullptr );
+}
+
 TEST_CASE( "object module finish fails on an undefined local function", "[object]" )
 {
     for ( const auto linkage : { Linkage::Local, Linkage::Export } )
