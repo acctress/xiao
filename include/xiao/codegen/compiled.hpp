@@ -27,6 +27,7 @@ namespace xiao::codegen
         std::vector< Reloc >      relocs { };
         std::vector< TrapSite >   traps { };
         std::vector< SrcLocSite > srclocs { };
+        std::vector< uint8_t >    unwind_info { };
         uint32_t                  alignment { 16 };
     };
 } // namespace xiao::codegen

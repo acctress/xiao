@@ -40,6 +40,7 @@ namespace xiao::object
         {
             case RelocationKind::Rel32: return "rel32";
             case RelocationKind::Abs64: return "abs64";
+            case RelocationKind::ImageRel32: return "imagerel32";
         }
         return "?";
     }

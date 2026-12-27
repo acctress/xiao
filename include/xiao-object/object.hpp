@@ -13,7 +13,8 @@ namespace xiao::object
     enum class RelocationKind : uint8_t
     {
         Rel32,
-        Abs64
+        Abs64,
+        ImageRel32
     };
 
     enum class SymbolScope : uint8_t

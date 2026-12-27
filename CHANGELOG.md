@@ -21,6 +21,9 @@ counts as a breaking change.
 - `JITModule::lookup_address`, which finds the function, trap code and source location of an address in
   compiled code, such as the address of a crash
 - `CompiledCode::srclocs`, the source location of each range of code, from `IRBuilder::set_srcloc`
+- Windows x64 unwind info for compiled functions. `JITModule` registers it with Windows and
+  `ObjectModule` writes it to `.pdata` and `.xdata`, so C++ exceptions, SEH and debuggers can go through
+  xiao functions
 
 ### Changed
 

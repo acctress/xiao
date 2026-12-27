@@ -326,6 +326,7 @@ TEST_CASE( "coff section flags constants", "[coff]" )
     CHECK( scn_mem_read == 0x40000000 );
     CHECK( scn_mem_write == 0x80000000 );
     CHECK( rel_amd64_addr64 == 1 );
+    CHECK( rel_amd64_addr32nb == 3 );
     CHECK( rel_amd64_rel32 == 4 );
     CHECK( sym_class_external == 2 );
     CHECK( sym_class_static == 3 );
@@ -653,33 +654,38 @@ TEST_CASE( "coff output of an object module round trips its symbols", "[coff]" )
     REQUIRE( product.has_value( ) );
     const auto c = parse( product->emit( ) );
 
-    REQUIRE( c.nsections == 2 );
+    REQUIRE( c.nsections == 4 );
     CHECK( c.section_name( 0 ) == ".rdata" );
     CHECK( c.section_name( 1 ) == ".text" );
+    CHECK( c.section_name( 2 ) == ".xdata" );
+    CHECK( c.section_name( 3 ) == ".pdata" );
     CHECK( c.raw( 0 ) == std::vector< uint8_t > { 'a', 'b', 'c' } );
     CHECK( c.sections[ 1 ].nrelocs == 2 );
-    REQUIRE( c.symbols.size( ) == 5 );
-    CHECK( c.symbol_name( c.symbols[ 2 ] ) == "entry_point" );
-    CHECK( c.symbols[ 2 ].storage == 2 );
-    CHECK( c.symbols[ 2 ].type == 0x20 );
-    CHECK( c.symbols[ 2 ].section == 2 );
-    CHECK( c.symbol_name( c.symbols[ 3 ] ) == "msg" );
-    CHECK( c.symbols[ 3 ].storage == 3 );
-    CHECK( c.symbols[ 3 ].section == 1 );
-    CHECK( c.symbol_name( c.symbols[ 4 ] ) == "external_function_with_long_name" );
-    CHECK( c.symbols[ 4 ].section == 0 );
+    REQUIRE( c.symbols.size( ) == 8 );
+    CHECK( c.symbol_name( c.symbols[ 4 ] ) == "entry_point" );
+    CHECK( c.symbols[ 4 ].storage == 2 );
+    CHECK( c.symbols[ 4 ].type == 0x20 );
+    CHECK( c.symbols[ 4 ].section == 2 );
+    CHECK( c.symbol_name( c.symbols[ 5 ] ) == "msg" );
+    CHECK( c.symbols[ 5 ].storage == 3 );
+    CHECK( c.symbols[ 5 ].section == 1 );
+    CHECK( c.symbol_name( c.symbols[ 6 ] ) == "external_function_with_long_name" );
+    CHECK( c.symbols[ 6 ].section == 0 );
     for ( const auto& r : c.relocs( 1 ) )
     {
-        CHECK( r.symbol >= 4 );
+        CHECK( r.symbol >= 8 );
         CHECK( r.symbol < c.nsyms );
         if ( r.type == object::coff::rel_amd64_rel32 )
         {
-            CHECK( r.symbol == 5 );
+            CHECK( r.symbol == 9 );
             CHECK( rd32( c.raw( 1 ), r.offset ) == 0 );
         }
         else
-            CHECK( r.symbol == 6 );
+            CHECK( r.symbol == 10 );
     }
+
+    CHECK( c.sections[ 3 ].nrelocs == 3 );
+    for ( const auto& r : c.relocs( 3 ) ) CHECK( r.type == 3 );
 }
 
 TEST_CASE( "coff object links into a runnable executable", "[coff][link]" )

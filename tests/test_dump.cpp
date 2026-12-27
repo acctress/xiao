@@ -53,6 +53,7 @@ TEST_CASE( "dump to_string covers every relocation kind", "[dump]" )
 {
     CHECK( object::to_string( RelocationKind::Rel32 ) == "rel32" );
     CHECK( object::to_string( RelocationKind::Abs64 ) == "abs64" );
+    CHECK( object::to_string( RelocationKind::ImageRel32 ) == "imagerel32" );
     CHECK( object::to_string( static_cast< RelocationKind >( 7 ) ) == "?" );
 }
 

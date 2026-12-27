@@ -117,13 +117,17 @@ namespace xiao::codegen
             m_srclocs.push_back( { static_cast< uint32_t >( current_offset( ) ), loc } );
         }
 
+        void set_unwind_info( std::vector< uint8_t > info ) noexcept
+        { m_unwind_info = std::move( info ); }
+
         [[nodiscard]] CompiledCode finish( ) &&
         {
             resolve_labels( );
-            return CompiledCode { .code    = std::move( m_bytes ),
-                                  .relocs  = std::move( m_relocs ),
-                                  .traps   = std::move( m_traps ),
-                                  .srclocs = std::move( m_srclocs ) };
+            return CompiledCode { .code        = std::move( m_bytes ),
+                                  .relocs      = std::move( m_relocs ),
+                                  .traps       = std::move( m_traps ),
+                                  .srclocs     = std::move( m_srclocs ),
+                                  .unwind_info = std::move( m_unwind_info ) };
         }
 
         void resolve_labels( )
@@ -147,6 +151,7 @@ namespace xiao::codegen
         std::vector< Reloc >      m_relocs { };
         std::vector< TrapSite >   m_traps { };
         std::vector< SrcLocSite > m_srclocs { };
+        std::vector< uint8_t >    m_unwind_info { };
     };
 
 } // namespace xiao::codegen
