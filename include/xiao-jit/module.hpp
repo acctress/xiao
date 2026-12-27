@@ -5,6 +5,7 @@
 #include <xiao/module/module.hpp>
 #include <xiao-jit/builder.hpp>
 #include <xiao-jit/memory.hpp>
+#include <xiao-jit/unwind.hpp>
 
 #include <algorithm>
 #include <cassert>
@@ -18,6 +19,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -76,17 +78,21 @@ namespace xiao::jit
             const auto compiled = ctx.compile( isa( ) );
             if ( !compiled ) return std::unexpected( module::ModuleError::CompilationFailed );
 
-            const auto& code = **compiled;
-            const auto  ptr  = m_code.allocate( code.code.size( ), code.alignment );
+            const auto& [ code, relocs, traps, srclocs, unwind_info, alignment ] = **compiled;
+            const bool unwinds                                                   = registers_unwind_info && !unwind_info.empty( );
+            const auto info_at                                                   = ( code.size( ) + 3 ) & ~std::size_t { 3 };
+            const auto ptr = m_code.allocate( unwinds ? info_at + unwind_info.size( ) : code.size( ), alignment );
             if ( !ptr ) return std::unexpected( ptr.error( ) );
 
-            std::memcpy( *ptr, code.code.data( ), code.code.size( ) );
-            m_compiled[ id.id ] = Blob { .ptr       = *ptr,
-                                         .size      = code.code.size( ),
-                                         .relocs    = code.relocs,
-                                         .traps     = code.traps,
-                                         .srclocs   = code.srclocs,
-                                         .finalised = false };
+            std::memcpy( *ptr, code.data( ), code.size( ) );
+            if ( unwinds )
+            {
+                std::memcpy( *ptr + info_at, unwind_info.data( ), unwind_info.size( ) );
+                m_pending_unwind.push_back( { *ptr, static_cast< uint32_t >( code.size( ) ), *ptr + info_at } );
+            }
+
+            m_compiled[ id.id ]
+                = Blob { .ptr = *ptr, .size = code.size( ), .relocs = relocs, .traps = traps, .srclocs = srclocs, .finalised = false };
             m_pending_funcs.push_back( id );
             return { };
         }
@@ -147,7 +153,8 @@ namespace xiao::jit
 
             if ( const auto r = m_code.finalise( ); !r ) return r;
             if ( const auto r = m_readonly.finalise( ); !r ) return r;
-            return m_writable.finalise( );
+            if ( const auto r = m_writable.finalise( ); !r ) return r;
+            return m_unwind.add( std::exchange( m_pending_unwind, { } ) );
         }
 
         template < typename F >
@@ -172,11 +179,13 @@ namespace xiao::jit
 
             CodeLocation where { .func = func, .offset = static_cast< uint32_t >( pc - start ) };
 
-            const auto trap = std::ranges::lower_bound( blob.traps, where.offset, { }, &codegen::TrapSite::offset );
-            if ( trap != blob.traps.end( ) && trap->offset == where.offset ) where.trap = trap->code;
+            if ( const auto trap = std::ranges::lower_bound( blob.traps, where.offset, { }, &codegen::TrapSite::offset );
+                 trap != blob.traps.end( ) && trap->offset == where.offset )
+                where.trap = trap->code;
 
-            const auto next = std::ranges::upper_bound( blob.srclocs, where.offset, { }, &codegen::SrcLocSite::offset );
-            if ( next != blob.srclocs.begin( ) && std::prev( next )->loc != ~0u ) where.srcloc = std::prev( next )->loc;
+            if ( const auto next = std::ranges::upper_bound( blob.srclocs, where.offset, { }, &codegen::SrcLocSite::offset );
+                 next != blob.srclocs.begin( ) && std::prev( next )->loc != ~0u )
+                where.srcloc = std::prev( next )->loc;
             return where;
         }
 
@@ -275,5 +284,7 @@ namespace xiao::jit
         std::vector< module::FuncId >                m_pending_funcs { };
         std::vector< module::DataId >                m_pending_data { };
         std::map< const std::byte*, module::FuncId > m_by_address { };
+        std::vector< UnwindEntry >                   m_pending_unwind { };
+        UnwindTables                                 m_unwind { };
     };
 } // namespace xiao::jit

@@ -494,7 +494,7 @@ TEST_CASE( "object module call to an import is an abs64 relocation against an un
     CHECK( obj.symbols( )[ *sym ].scope == SymbolScope::Undefined );
     CHECK( obj.symbols( )[ *sym ].is_function );
     CHECK( *sym == 2 );
-    CHECK( obj.symbols( ).size( ) == 3 );
+    CHECK( obj.symbols( ).size( ) == 4 );
     for ( const auto& r : text->relocs )
     {
         CHECK( r.kind == RelocationKind::Abs64 );
@@ -504,6 +504,40 @@ TEST_CASE( "object module call to an import is an abs64 relocation against an un
     }
     CHECK( text->relocs[ 0 ].offset < 16 );
     CHECK( text->relocs[ 1 ].offset >= obj.symbols( )[ *find_symbol( obj, "h" ) ].value );
+}
+
+TEST_CASE( "object module describes each function with a frame in pdata and xdata", "[object][unwind]" )
+{
+    Obj        o;
+    const auto ext  = o.declare( "ext", Type::i64, { Type::i64 }, Linkage::Import );
+    const auto leaf = o.declare( "leaf", Type::i64, { Type::i64 }, Linkage::Export );
+    const auto f    = o.declare( "f", Type::i64, { Type::i64 }, Linkage::Export );
+    const auto g    = o.declare( "g", Type::i64, { Type::i64 }, Linkage::Local );
+    o.build( leaf, []( ir::IRBuilder& b, const Args& a ) { b.ret( a[ 0 ] ); } );
+    for ( const auto id : { f, g } )
+        o.build( id, [ & ]( ir::IRBuilder& b, const Args& a ) { b.ret( b.call( o.mod.declare_func_in_func( ext, b ), a ) ); } );
+
+    const auto  p     = o.finish( );
+    const auto& obj   = p.object( );
+    const auto* pdata = find_section( obj, ".pdata" );
+    const auto* xdata = find_section( obj, ".xdata" );
+    REQUIRE( pdata != nullptr );
+    REQUIRE( xdata != nullptr );
+    CHECK( pdata->bytes == std::vector< uint8_t >( 24, 0 ) );
+    CHECK( pdata->align == 4 );
+    CHECK( xdata->bytes.size( ) == 16 );
+    REQUIRE( pdata->relocs.size( ) == 6 );
+    for ( uint32_t i { 0 }; i < 6; ++i )
+    {
+        const auto& r = pdata->relocs[ i ];
+        CHECK( r.kind == RelocationKind::ImageRel32 );
+        CHECK( r.offset == 4 * i );
+        CHECK( obj.symbols( )[ r.symbol ].name == ( i % 3 == 2 ? "$unwind" : i < 3 ? "f" : "g" ) );
+    }
+    CHECK( pdata->relocs[ 0 ].addend == 0 );
+    CHECK( pdata->relocs[ 1 ].addend > 0 );
+    CHECK( pdata->relocs[ 2 ].addend == 0 );
+    CHECK( pdata->relocs[ 5 ].addend == 8 );
 }
 
 TEST_CASE( "object module symbol_value of local data is a rel32 relocation", "[object]" )

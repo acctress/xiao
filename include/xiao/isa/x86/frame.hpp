@@ -7,6 +7,7 @@
 #include <xiao/ir/function.hpp>
 #include <xiao/isa/x86/inst/inst.hpp>
 #include <xiao/isa/x86/inst/regs.hpp>
+#include <xiao/isa/x86/unwind.hpp>
 #include <xiao/regalloc/regalloc.hpp>
 
 #include <algorithm>
@@ -15,22 +16,23 @@
 #include <cstdint>
 #include <ranges>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace xiao::x86_64
 {
     struct FrameLayout
     {
-        std::vector< PReg >    saved { };
-        std::vector< PReg >    saved_xmm { };
-        uint32_t               xmm_save_base { };
-        uint32_t               stack_adjust { };
-        bool                   has_calls { };
-        uint32_t               spill_base { };
+        std::vector< PReg >                    saved { };
+        std::vector< PReg >                    saved_xmm { };
+        uint32_t                               xmm_save_base { };
+        uint32_t                               stack_adjust { };
+        bool                                   has_calls { };
+        uint32_t                               spill_base { };
         std::array< std::array< PReg, 2 >, 2 > scratch { };
-        std::vector< int32_t > slot_offsets { };
-        int32_t                incoming_base { };
-        uint32_t               probe_guard_size { };
+        std::vector< int32_t >                 slot_offsets { };
+        int32_t                                incoming_base { };
+        uint32_t                               probe_guard_size { };
 
         [[nodiscard]] int32_t spill_offset( const int32_t slot ) const noexcept
         { return static_cast< int32_t >( spill_base ) + slot * 8; }
@@ -75,7 +77,9 @@ namespace xiao::x86_64
             if ( e.vreg < vcode.vclasses.size( ) ) scratch_used[ static_cast< std::size_t >( vcode.vclasses[ e.vreg ] ) ] = true;
 
         const auto must_save = [ & ]( const PReg pr, const std::size_t c )
-        { return used( pr ) || clobbered_by_call( pr ) || ( scratch_used[ c ] && std::ranges::contains( env.scratch[ c ], pr ) ); };
+        {
+            return used( pr ) || clobbered_by_call( pr ) || ( scratch_used[ c ] && std::ranges::contains( env.scratch[ c ], pr ) );
+        };
 
         for ( const auto pr : env.non_preferred[ 0 ] )
             if ( must_save( pr, 0 ) ) frame.saved.push_back( pr );
@@ -110,9 +114,9 @@ namespace xiao::x86_64
 
         if ( !frame.saved_xmm.empty( ) )
         {
-            cursor              = ( cursor + 15 ) & ~15u;
-            frame.xmm_save_base = cursor;
-            cursor += 16 * static_cast< uint32_t >( frame.saved_xmm.size( ) );
+            cursor               = ( cursor + 15 ) & ~15u;
+            frame.xmm_save_base  = cursor;
+            cursor              += 16 * static_cast< uint32_t >( frame.saved_xmm.size( ) );
         }
 
         const uint32_t base = ( cursor + 7 ) & ~7u;
@@ -177,11 +181,11 @@ namespace xiao::x86_64
 
     inline void emit_probe_stack_loop( MachBuffer< LabelUse >& buf, const uint32_t guard, const uint32_t size )
     {
-        const auto   tmp = Reg::from_preg( R11 );
-        const auto   rsp = Reg::from_preg( RSP );
-        const GprMem top { AddressMode { .base = rsp } };
-        const auto   probe_count = ( size + guard - 1 ) / guard;
-        const auto   span        = guard * probe_count;
+        constexpr auto tmp = Reg::from_preg( R11 );
+        constexpr auto rsp = Reg::from_preg( RSP );
+        const GprMem   top { AddressMode { .base = rsp } };
+        const auto     probe_count = ( size + guard - 1 ) / guard;
+        const auto     span        = guard * probe_count;
 
         inst::movq_mr { GprMem { tmp }, rsp }.emit( buf );
         inst::subq_mi32 { GprMem { tmp }, static_cast< int32_t >( span ) }.emit( buf );
@@ -213,16 +217,36 @@ namespace xiao::x86_64
     [[nodiscard]] inline AddressMode xmm_save_slot( const FrameLayout& frame, const std::size_t i ) noexcept
     { return AddressMode { .base = Reg::from_preg( RSP ), .disp = static_cast< int32_t >( frame.xmm_save_base + 16 * i ) }; }
 
-    inline void emit_prologue( MachBuffer< LabelUse >& buf, const FrameLayout& frame )
+    //! @returns The Windows x64 unwind info of the prologue, see `UnwindInfoBuilder::finish`
+    inline std::vector< uint8_t > emit_prologue( MachBuffer< LabelUse >& buf, const FrameLayout& frame )
     {
+        UnwindInfoBuilder unwind;
+        const auto        at = [ &, start = buf.current_offset( ) ]
+        {
+            return static_cast< uint32_t >( buf.current_offset( ) - start );
+        };
+
         emit_probe_stack( buf, frame );
 
-        for ( const auto pr : frame.saved ) inst::pushq_r { Reg::from_preg( pr ) }.emit( buf );
+        for ( const auto pr : frame.saved )
+        {
+            inst::pushq_r { Reg::from_preg( pr ) }.emit( buf );
+            unwind.push( at( ), pr );
+        }
 
-        if ( frame.stack_adjust ) emit_rsp_adjust( buf, 5, frame.stack_adjust );
+        if ( frame.stack_adjust )
+        {
+            emit_rsp_adjust( buf, 5, frame.stack_adjust );
+            unwind.alloc( at( ), frame.stack_adjust );
+        }
 
         for ( std::size_t i { 0 }; i < frame.saved_xmm.size( ); ++i )
+        {
             inst::movdqu_mr { XmmMem { xmm_save_slot( frame, i ) }, Reg::from_preg( frame.saved_xmm[ i ] ) }.emit( buf );
+            unwind.save_xmm( at( ), frame.saved_xmm[ i ], static_cast< uint32_t >( frame.xmm_save_base + 16 * i ) );
+        }
+
+        return std::move( unwind ).finish( );
     }
 
     inline void emit_epilogue( MachBuffer< LabelUse >& buf, const FrameLayout& frame )

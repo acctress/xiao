@@ -17,7 +17,11 @@
 namespace xiao::x86_64
 {
     [[nodiscard]] inline GprMem rsp_slot( const int32_t offset ) noexcept
-    { return GprMem { AddressMode { .base = Reg::from_preg( RSP ), .disp = offset } }; }
+    {
+        return GprMem {
+            AddressMode { .base = Reg::from_preg( RSP ), .disp = offset }
+        };
+    }
 
     [[nodiscard]] inline AddressMode rsp_addr( const int32_t offset ) noexcept
     { return AddressMode { .base = Reg::from_preg( RSP ), .disp = offset }; }
@@ -90,7 +94,8 @@ namespace xiao::x86_64
 
         void usedef( auto&, const PReg = PReg::invalid( ) ) noexcept { }
 
-        void mem( AddressMode& m ) noexcept { mode = &m; }
+        void mem( AddressMode& m ) noexcept
+        { mode = &m; }
     };
 
     [[nodiscard]] inline bool emit_three_spills( VCode< X86Inst >& vcode, const regalloc::Allocations& allocs, const FrameLayout& frame,
@@ -103,7 +108,10 @@ namespace xiao::x86_64
                  !allocs.ops[ o ].is_spill( ) || op.kind( ) != OperandKind::Use || op.vreg( ).rc( ) != RegClass::Int )
                 return false;
 
-        const auto vreg = [ & ]( const uint32_t k ) { return vcode.operands[ off + k ].vreg( ).index( ); };
+        const auto vreg = [ & ]( const uint32_t k )
+        {
+            return vcode.operands[ off + k ].vreg( ).index( );
+        };
         if ( vreg( 0 ) == vreg( 1 ) || vreg( 1 ) == vreg( 2 ) || vreg( 0 ) == vreg( 2 ) ) return false;
 
         auto&         inst = vcode.insts[ i ];
@@ -135,8 +143,7 @@ namespace xiao::x86_64
         return true;
     }
 
-    inline void emit( VCode< X86Inst >& vcode, const regalloc::Allocations& allocs, const FrameLayout& frame,
-                      MachBuffer< LabelUse >& buf )
+    inline void emit( VCode< X86Inst >& vcode, const regalloc::Allocations& allocs, const FrameLayout& frame, MachBuffer< LabelUse >& buf )
     {
         struct Spilled
         {
@@ -150,7 +157,7 @@ namespace xiao::x86_64
 
         for ( uint32_t i { 0 }; i < vcode.blocks.size( ); ++i ) ( void ) buf.new_label( );
 
-        emit_prologue( buf, frame );
+        buf.set_unwind_info( emit_prologue( buf, frame ) );
 
         std::vector< PReg > pregs;
         auto                edit = allocs.edits.begin( );
@@ -167,18 +174,21 @@ namespace xiao::x86_64
                 buf.set_srcloc( vcode.srclocs[ i_idx ] );
 
                 const auto edits_end = std::find_if( edit, allocs.edits.end( ),
-                                                     [ & ]( const regalloc::Edit& e ) { return e.point != regalloc::before( i_idx ); } );
+                                                     [ & ]( const regalloc::Edit& e )
+                                                     {
+                                                         return e.point != regalloc::before( i_idx );
+                                                     } );
                 emit_edits( buf, frame, vcode.vclasses, std::span< const regalloc::Edit > { edit, edits_end } );
                 edit = edits_end;
 
-                if ( const auto* jmp = vcode.insts[i_idx].inner.get_if< inst::Jmp >( ); jmp && jmp->target.id == bi + 1) continue;
+                if ( const auto* jmp = vcode.insts[ i_idx ].inner.get_if< inst::Jmp >( ); jmp && jmp->target.id == bi + 1 ) continue;
 
-                if ( const auto* jcc = vcode.insts[i_idx].inner.get_if< inst::Jcc >( );
-                    jcc && (jcc->taken.id == bi + 1 || jcc->not_taken.id == bi + 1 )
-                )
+                if ( const auto* jcc = vcode.insts[ i_idx ].inner.get_if< inst::Jcc >( );
+                     jcc && ( jcc->taken.id == bi + 1 || jcc->not_taken.id == bi + 1 ) )
                 {
-                    if ( jcc->not_taken.id == bi + 1) emit_jcc( buf, cc_nibble( jcc->cc ), jcc->taken.id);
-                    else emit_jcc( buf, cc_nibble( jcc->cc ) ^ 1, jcc->not_taken.id);
+                    if ( jcc->not_taken.id == bi + 1 ) emit_jcc( buf, cc_nibble( jcc->cc ), jcc->taken.id );
+                    else
+                        emit_jcc( buf, cc_nibble( jcc->cc ) ^ 1, jcc->not_taken.id );
                     continue;
                 }
 
@@ -186,7 +196,8 @@ namespace xiao::x86_64
                 {
                     const auto& d = allocs.ops[ off ];
                     if ( const auto& s = allocs.ops[ off + 1 ];
-                         d.is_spill( ) ? s.is_spill( ) && d.slot == s.slot : !s.is_spill( ) && d.preg == s.preg ) continue;
+                         d.is_spill( ) ? s.is_spill( ) && d.slot == s.slot : !s.is_spill( ) && d.preg == s.preg )
+                        continue;
                 }
 
                 if ( emit_three_spills( vcode, allocs, frame, buf, i_idx ) ) continue;
@@ -216,7 +227,7 @@ namespace xiao::x86_64
                                                } );
                     if ( s == used_end )
                     {
-                        const auto cls = static_cast< std::size_t >( op.vreg( ).rc( ) );
+                        const auto cls  = static_cast< std::size_t >( op.vreg( ).rc( ) );
                         const bool late = op.kind( ) == OperandKind::Def && op.pos( ) == codegen::OperandPos::After;
                         if ( n_class[ cls ] == 2 )
                         {
@@ -226,14 +237,20 @@ namespace xiao::x86_64
                                                                   return x.scratch.rc( ) == op.vreg( ).rc( )
                                                                       && ( late ? !x.store : op.kind( ) == OperandKind::Use && x.late );
                                                               } );
-                            assert( shared != used_end && "[xiao::x86_64::emit] more than two spilled vregs of one class in one instruction" );
+                            assert( shared != used_end
+                                    && "[xiao::x86_64::emit] more than two spilled vregs of one class in one instruction" );
                             pregs.push_back( shared->scratch );
-                            spills[ n_spills++ ]
-                                = Spilled { .vreg = vr, .slot = a.slot, .scratch = shared->scratch, .reload = !late, .store = late, .late = late };
+                            spills[ n_spills++ ] = Spilled { .vreg    = vr,
+                                                             .slot    = a.slot,
+                                                             .scratch = shared->scratch,
+                                                             .reload  = !late,
+                                                             .store   = late,
+                                                             .late    = late };
                             continue;
                         }
-                        spills[ n_spills ] = Spilled { .vreg = vr, .slot = a.slot, .scratch = frame.scratch[ cls ][ n_class[ cls ]++ ], .late = late };
-                        s                  = &spills[ n_spills++ ];
+                        spills[ n_spills ]
+                            = Spilled { .vreg = vr, .slot = a.slot, .scratch = frame.scratch[ cls ][ n_class[ cls ]++ ], .late = late };
+                        s = &spills[ n_spills++ ];
                     }
 
                     if ( op.kind( ) == OperandKind::Use || op.kind( ) == OperandKind::UseDef ) s->reload = true;

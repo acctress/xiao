@@ -38,8 +38,20 @@ namespace xiao::object::coff
     inline constexpr uint32_t scn_lnk_nreloc_ovfl        = 0x01000000;
 
     //! x64 relocation types: https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#type-indicators
-    inline constexpr uint16_t rel_amd64_addr64 = 0x0001;
-    inline constexpr uint16_t rel_amd64_rel32  = 0x0004;
+    inline constexpr uint16_t rel_amd64_addr64   = 0x0001;
+    inline constexpr uint16_t rel_amd64_addr32nb = 0x0003;
+    inline constexpr uint16_t rel_amd64_rel32    = 0x0004;
+
+    [[nodiscard]] constexpr uint16_t relocation_type( const RelocationKind kind ) noexcept
+    {
+        switch ( kind )
+        {
+            case RelocationKind::Rel32: return rel_amd64_rel32;
+            case RelocationKind::Abs64: return rel_amd64_addr64;
+            case RelocationKind::ImageRel32: return rel_amd64_addr32nb;
+        }
+        return 0;
+    }
 
     //! Storage classes: https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#storage-class
     //! Symbol types: https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#type-representation
@@ -156,6 +168,12 @@ namespace xiao::object::coff
                 assert( implicit >= std::numeric_limits< int32_t >::min( ) && implicit <= std::numeric_limits< int32_t >::max( )
                         && "[xiao::object::coff] rel32 addend out of range" );
                 const auto v = static_cast< int32_t >( implicit );
+                std::memcpy( bytes.data( ) + r.offset, &v, 4 );
+            }
+            else if ( r.kind == RelocationKind::ImageRel32 )
+            {
+                assert( r.offset + 4 <= bytes.size( ) );
+                const auto v = static_cast< uint32_t >( r.addend );
                 std::memcpy( bytes.data( ) + r.offset, &v, 4 );
             }
             else
@@ -283,7 +301,7 @@ namespace xiao::object::coff
                     assert( r.symbol < symbols.size( ) && "[xiao::object::coff::write] relocation against an unknown symbol" );
                     out.u32( r.offset );
                     out.u32( first_symbol + r.symbol );
-                    out.u16( r.kind == RelocationKind::Rel32 ? rel_amd64_rel32 : rel_amd64_addr64 );
+                    out.u16( relocation_type( r.kind ) );
                 }
             }
         }

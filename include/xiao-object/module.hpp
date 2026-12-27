@@ -135,6 +135,8 @@ namespace xiao::object
 
             m_functions[ id.id ] = Placement { section, offset };
             for ( const auto& r : code.relocs ) m_relocs.push_back( { section, offset + r.offset, r.target, r.kind, r.addend } );
+            if ( !code.unwind_info.empty( ) )
+                m_unwind.push_back( { id, static_cast< uint32_t >( code.code.size( ) ), code.unwind_info } );
             return { };
         }
 
@@ -221,6 +223,8 @@ namespace xiao::object
                                     Relocation { .offset = r.offset, .symbol = symbol_for( r.target ), .kind = kind, .addend = r.addend } );
             }
 
+            add_unwind_info( func_symbols );
+
             return ObjectProduct { std::move( m_object ), std::move( m_builder.m_name ), m_builder.m_format };
         }
 
@@ -239,6 +243,35 @@ namespace xiao::object
             codegen::RelocKind kind { };
             int64_t            addend { };
         };
+
+        struct PendingUnwind
+        {
+            module::FuncId         func { };
+            uint32_t               code_size { };
+            std::vector< uint8_t > info { };
+        };
+
+        void add_unwind_info( const std::vector< std::optional< uint32_t > >& func_symbols )
+        {
+            if ( m_unwind.empty( ) ) return;
+
+            const auto xdata = m_object.add_section( ".xdata", SectionKind::ReadOnlyData, 4 );
+            const auto pdata = m_object.add_section( ".pdata", SectionKind::ReadOnlyData, 4 );
+            const auto infos = m_object.add_symbol( Symbol { .name = "$unwind", .scope = SymbolScope::Local, .section = xdata } );
+
+            for ( const auto& [ func, code_size, info ] : m_unwind )
+            {
+                const auto symbol = *func_symbols[ func.id ];
+                const auto at     = m_object.append( xdata, info, 4 );
+                const auto entry  = m_object.append( pdata, std::vector< uint8_t >( 12, 0 ), 4 );
+                const auto field  = [ & ]( const uint32_t offset, const uint32_t to, const int64_t addend )
+                { m_object.add_reloc( pdata, { entry + offset, to, RelocationKind::ImageRel32, addend } ); };
+
+                field( 0, symbol, 0 );
+                field( 4, symbol, code_size );
+                field( 8, infos, at );
+            }
+        }
 
         [[nodiscard]] static Symbol defined_symbol( const std::string& name, const module::Linkage linkage, const Placement where,
                                                     const bool is_function )
@@ -274,5 +307,6 @@ namespace xiao::object
         std::vector< std::optional< Placement > >  m_functions { };
         std::vector< std::optional< Placement > >  m_data { };
         std::vector< PendingReloc >                m_relocs { };
+        std::vector< PendingUnwind >               m_unwind { };
     };
 } // namespace xiao::object
