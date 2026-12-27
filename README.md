@@ -123,11 +123,11 @@ no downloads). Tests fetch Catch2 and Zydis; pass `-DXIAO_DISASM=OFF` to skip Zy
 ## Status
 
 Early development; x86-64 only, Windows x64 and System V. Not yet supported: other targets,
-defining variadic functions, `fma`, atomics, ELF/Mach-O, TLS and unwind info on
+defining variadic functions, `fma`, atomics, Mach-O, TLS and unwind info on
 System V. See the [changelog](CHANGELOG.md).
 
 xiao follows [SemVer](https://semver.org): while `0.x`, breaking changes land only in minor
-releases. The stable API is the IR builder and module, `Context`, `isa::lookup_host`,
+releases. The stable API is the IR builder and module, `Context`, `isa::lookup_host`, `isa::host_flags`,
 `codegen::OptLevel`, `Flags::opt_level`, the `Module` interface, `JITModule`, `ObjectModule`,
 `FunctionBuilder`, `AbiParam`, the `IRBuilder` `_imm` shortcuts, and `reader::parse_module` /
 `reader::define_all`. Anything under `isa/x86`, `regalloc`, `opt`, `support` or a `detail`

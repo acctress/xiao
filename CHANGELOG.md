@@ -7,6 +7,8 @@ counts as a breaking change.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
 ### Added
 
 - `ceil`, `floor`, `trunc`, `nearest` and `fcopysign` in the IR, the builder and the text form.
@@ -27,6 +29,7 @@ counts as a breaking change.
 - ELF64 relocatable objects, with `ObjectFormat::Elf`. The code is not position independent, so link it with
   `-no-pie`
 - `Symbol::size` in the object model, written to the ELF symbol table
+- `examples/exceptions`: throws a C++ exception through JIT compiled functions on Windows
 
 ### Changed
 
@@ -246,7 +249,8 @@ System V, and input it cannot compile returns a `CodegenError` instead of produc
 - There is no thread-local data or unwind information.
 - x86-64 is the only target.
 
-[Unreleased]: https://github.com/acctress/xiao/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/acctress/xiao/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/acctress/xiao/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/acctress/xiao/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/acctress/xiao/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/acctress/xiao/compare/v0.2.0...v0.2.1
