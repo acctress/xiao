@@ -112,6 +112,8 @@ namespace xiao::x86_64
             const auto idx = static_cast< uint32_t >( &inst - m_fn->insts.data( ) );
             if ( m_skip[ idx ] ) return;
 
+            if ( !m_fn->srclocs.empty( ) ) m_builder.set_srcloc( m_fn->srclocs[ idx ] );
+
             m_at = m_block_of[ idx ];
             switch ( inst.op )
             {

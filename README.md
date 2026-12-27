@@ -65,6 +65,18 @@ Code uses only what every x86-64 cpu has, unless the flags say otherwise. For co
 const auto isa = isa::lookup_host( isa::host_flags() );
 ```
 
+## Crashes in JIT code
+
+Mark the IR with `IRBuilder::set_srcloc` while building it. When compiled code crashes, give the
+address from your signal or exception handler to the module:
+
+```cpp
+if ( const auto where = jit.lookup_address( address ) )
+    report( jit.declarations( ).get( where->func ).name, where->srcloc, where->trap );
+```
+
+`trap` is empty when the crash is not an IR trap, for example a load through a bad pointer.
+
 ## Optimisation
 
 Set `opt_level` in the flags to optimize each function before it is compiled:

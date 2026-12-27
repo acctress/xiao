@@ -22,7 +22,7 @@ namespace xiao::codegen
             uint32_t offset { };
             uint32_t label { };
             LabelUse kind;
-            int32_t addend { };
+            int32_t  addend { };
         };
 
         //! @param initial_capacity The pre allocated byte capacity
@@ -110,10 +110,20 @@ namespace xiao::codegen
         void add_trap( const ir::TrapCode code )
         { m_traps.push_back( { static_cast< uint32_t >( current_offset( ) ), code } ); }
 
+        //! @brief Code from the current offset on comes from source location `loc`
+        void set_srcloc( const uint32_t loc )
+        {
+            if ( loc == ( m_srclocs.empty( ) ? ~0u : m_srclocs.back( ).loc ) ) return;
+            m_srclocs.push_back( { static_cast< uint32_t >( current_offset( ) ), loc } );
+        }
+
         [[nodiscard]] CompiledCode finish( ) &&
         {
             resolve_labels( );
-            return CompiledCode { .code = std::move( m_bytes ), .relocs = std::move( m_relocs ), .traps = std::move( m_traps ) };
+            return CompiledCode { .code    = std::move( m_bytes ),
+                                  .relocs  = std::move( m_relocs ),
+                                  .traps   = std::move( m_traps ),
+                                  .srclocs = std::move( m_srclocs ) };
         }
 
         void resolve_labels( )
@@ -136,6 +146,7 @@ namespace xiao::codegen
         std::vector< uint32_t >   m_label_offsets { };
         std::vector< Reloc >      m_relocs { };
         std::vector< TrapSite >   m_traps { };
+        std::vector< SrcLocSite > m_srclocs { };
     };
 
 } // namespace xiao::codegen

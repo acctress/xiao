@@ -13,12 +13,20 @@ namespace xiao::codegen
         ir::TrapCode code { };
     };
 
+    //! @brief Code from `offset` up to the next site comes from source location `loc`, or from none when it is `~0u`
+    struct SrcLocSite
+    {
+        uint32_t offset { };
+        uint32_t loc { };
+    };
+
     //! @brief The output of the compiling function
     struct CompiledCode
     {
-        std::vector< uint8_t >  code { };
-        std::vector< Reloc >    relocs { };
-        std::vector< TrapSite > traps { };
-        uint32_t                alignment { 16 };
+        std::vector< uint8_t >    code { };
+        std::vector< Reloc >      relocs { };
+        std::vector< TrapSite >   traps { };
+        std::vector< SrcLocSite > srclocs { };
+        uint32_t                  alignment { 16 };
     };
 } // namespace xiao::codegen
