@@ -89,7 +89,7 @@ namespace isagen {
                                                       operand_kind(op.role));
                 case Kind::Mem: return std::format("visit_mem( self.{}, v );", op.name);
                 case Kind::Imm:
-                case Kind::Cond: return {};
+                case Kind::Cond: return std::format("visit_attr( v, self.{} );", op.name);
             }
             std::unreachable();
         }
@@ -196,10 +196,8 @@ namespace isagen {
 
         void emit_visit(Writer &w, const Inst &inst) {
             std::vector<std::string> stmts;
-            for (const auto &op: inst.ops)
-                if (auto stmt = visit_stmt(op); !stmt.empty()
-                )
-                    stmts.push_back(std::move(stmt));
+            for (const auto &op: inst.ops) stmts.push_back(visit_stmt(op));
+            if (inst.has_trap) stmts.emplace_back("visit_attr( v, self.trap );");
 
             if (stmts.empty()) {
                 w.raw("void visit( this auto&, auto& ) { }");
@@ -300,6 +298,10 @@ namespace isagen {
                 ";");
             w.blank();
             w.line("inline constexpr std::size_t kind_count = {};", names.size());
+            w.blank();
+            std::vector<std::string> quoted;
+            for (const auto &name: names) quoted.push_back('"' + name + '"');
+            emit_list(w, "inline constexpr std::string_view kind_names[] = {", quoted, "};");
             w.blank();
             w.raw("template < typename T >");
             w.raw("struct kind_of;");
@@ -453,7 +455,7 @@ namespace isagen {
         w.blank();
         for (const auto *header:
              {
-                 "algorithm", "cassert", "cstddef", "cstdint", "format", "memory", "new", "string", "type_traits",
+                 "algorithm", "cassert", "cstddef", "cstdint", "format", "memory", "new", "string", "string_view", "type_traits",
                  "utility", "variant"
              })
             w.raw(std::string{"#include <"} + header + ">");

@@ -638,7 +638,11 @@ TEST_CASE( "x86 to_string for control flow and calls", "[x86][inst][fmt]" )
 
 TEST_CASE( "x86 every kind formats to a non empty string", "[x86][inst][fmt]" )
 {
-    for ( const auto& i : every_kind( ) ) CHECK_FALSE( i.to_string( ).empty( ) );
+    for ( const auto& i : every_kind( ) )
+    {
+        CHECK_FALSE( i.to_string( ).empty( ) );
+        CHECK( i.to_mir( ).contains( inst::kind_names[ static_cast< std::size_t >( i.inner.kind( ) ) ] ) );
+    }
 }
 
 TEST_CASE( "x86 apply_alloc rewrites registers in operand order", "[x86][inst][alloc]" )

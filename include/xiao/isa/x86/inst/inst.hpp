@@ -13,7 +13,9 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 namespace xiao::x86_64
 {
@@ -46,6 +48,93 @@ namespace xiao::x86_64
             m.base       = Reg::from_preg( RSP );
             m.amode_kind = AmodeKind::Real;
         }
+    };
+
+    struct MirPrinter
+    {
+        std::string defs { };
+        std::string uses { };
+        uint32_t    def_count { };
+        uint32_t    mem_regs { };
+        bool        implicit { };
+
+        [[nodiscard]] static std::string fmt_reg( const Reg r, const PReg fixed = PReg::invalid( ) )
+        {
+            if ( !r.valid( ) ) return "$noreg";
+            if ( r.is_physical( ) ) return std::format( "${}", preg_name( r.as_preg( ) ) );
+
+            const auto text = std::format( "%{}:{}", r.as_vreg( ).index( ), r.rc( ) == RegClass::Int ? "gr64" : "vr128" );
+            return fixed.valid( ) ? std::format( "{}(fixed ${})", text, preg_name( fixed ) ) : text;
+        }
+
+        static void append( std::string& list, const std::string_view text )
+        {
+            if ( !list.empty( ) ) list += ", ";
+            list += text;
+        }
+
+        void use( const Reg r, const PReg fixed = PReg::invalid( ) )
+        {
+            if ( mem_regs )
+            {
+                --mem_regs;
+                return;
+            }
+            if ( r.valid( ) ) append( uses, ( implicit ? "implicit " : "" ) + fmt_reg( r, fixed ) );
+        }
+
+        void def( const Reg r, const PReg fixed = PReg::invalid( ) )
+        {
+            if ( !r.valid( ) ) return;
+            if ( implicit ) return append( uses, "implicit-def " + fmt_reg( r, fixed ) );
+            append( defs, fmt_reg( r, fixed ) );
+            ++def_count;
+        }
+
+        void early_def( const Reg r, const PReg fixed = PReg::invalid( ) )
+        {
+            if ( !r.valid( ) ) return;
+            append( defs, "early-clobber " + fmt_reg( r, fixed ) );
+            ++def_count;
+        }
+
+        void usedef( const Reg r, const PReg fixed = PReg::invalid( ) )
+        {
+            if ( !r.valid( ) ) return;
+            append( uses, std::format( "{}(tied-def {})", fmt_reg( r, fixed ), def_count ) );
+            def( r, fixed );
+        }
+
+        void mem( const AddressMode& m )
+        {
+            std::string base;
+            switch ( m.amode_kind )
+            {
+                case AmodeKind::Real: base = fmt_reg( m.base ); break;
+                case AmodeKind::IncomingArg: base = "%fixed-stack.0"; break;
+                case AmodeKind::OutgoingArg: base = "$rsp"; break;
+                case AmodeKind::Slot: base = std::format( "%stack.{}", m.slot ); break;
+            }
+            append( uses, std::format( "{}, {}, {}, {}, $noreg", base, 1u << m.scale, fmt_reg( m.index ), m.disp ) );
+            mem_regs = 2;
+        }
+
+        void attr( const auto& value )
+        { append( uses, std::format( "{}", value ) ); }
+
+        void attr( const CC cc )
+        { append( uses, x86_64::to_string( cc ) ); }
+
+        void attr( const BlockId block )
+        { append( uses, std::format( "%bb.{}", block.id ) ); }
+
+        void attr( const std::vector< BlockId >& blocks )
+        {
+            for ( const auto block : blocks ) attr( block );
+        }
+
+        void attr( const ir::ExternalName& name, const int64_t offset = 0 )
+        { append( uses, std::format( "@u{}:{}{}", name.ns, name.index, offset ? std::format( "{:+}", offset ) : std::string { } ) ); }
     };
 
     struct X86Inst : MachInst< X86Inst, LabelUse >
@@ -137,6 +226,14 @@ namespace xiao::x86_64
                 {
                     return i.to_string( );
                 } );
+        }
+
+        [[nodiscard]] std::string to_mir( ) const
+        {
+            MirPrinter p;
+            visit( p );
+            return std::format( "{}{}{}{}{}", p.defs, p.defs.empty( ) ? "" : " = ",
+                                inst::kind_names[ static_cast< std::size_t >( inner.kind( ) ) ], p.uses.empty( ) ? "" : " ", p.uses );
         }
     };
 } // namespace xiao::x86_64
