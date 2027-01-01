@@ -7,6 +7,13 @@ counts as a breaking change.
 
 ## [Unreleased]
 
+### Added
+
+- `std::format` support for `codegen::VCode`, in the syntax of LLVM's machine IR dumps: `bb.N:` blocks with
+  their predecessors and successors, and instructions such as
+  `%130:gr64 = addq_mr %130:gr64(tied-def 0), %129:gr64`. `X86Inst::to_mir` prints one instruction.
+  `X86Inst::to_string` still prints assembly
+
 ## [0.5.0] - 2026-12-27
 
 ### Added

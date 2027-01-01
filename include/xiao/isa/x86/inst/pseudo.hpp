@@ -26,7 +26,10 @@ namespace xiao::x86_64::inst
         int64_t imm { };
 
         void visit( this auto& self, auto& v )
-        { v.def( self.dst ); }
+        {
+            v.def( self.dst );
+            visit_attr( v, self.imm );
+        }
 
         void emit( MachBuffer< LabelUse >& buf ) const
         {
@@ -58,7 +61,8 @@ namespace xiao::x86_64::inst
     {
         BlockId target { };
 
-        void visit( this auto&, auto& ) { }
+        void visit( this auto& self, auto& v )
+        { visit_attr( v, self.target ); }
 
         void emit( MachBuffer< LabelUse >& buf ) const
         { emit_jmp( buf, target.id ); }
@@ -73,7 +77,12 @@ namespace xiao::x86_64::inst
         BlockId taken { };
         BlockId not_taken { };
 
-        void visit( this auto&, auto& ) { }
+        void visit( this auto& self, auto& v )
+        {
+            visit_attr( v, self.taken );
+            visit_attr( v, self.not_taken );
+            visit_attr( v, self.cc );
+        }
 
         void emit( MachBuffer< LabelUse >& buf ) const
         {
@@ -88,6 +97,8 @@ namespace xiao::x86_64::inst
     template < typename V >
     void visit_call( const std::span< const PReg > args, const std::span< const PReg > rets, V& v )
     {
+        if constexpr ( requires { v.implicit = true; } ) v.implicit = true;
+
         for ( const auto arg : args )
         {
             Reg r { Reg::from_preg( arg ) };
@@ -116,7 +127,11 @@ namespace xiao::x86_64::inst
         support::Box< CallInfo > info { };
 
         void visit( this auto& self, auto& v )
-        { visit_call( self.info->args, self.info->rets, v ); }
+        {
+            visit_attr( v, self.name );
+            visit_attr( v, self.info->cc == CallConv::SystemV ? "csr_64" : "csr_win64" );
+            visit_call( self.info->args, self.info->rets, v );
+        }
 
         void emit( MachBuffer< LabelUse >& buf ) const
         {
@@ -137,6 +152,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.use( self.target );
+            visit_attr( v, self.info->cc == CallConv::SystemV ? "csr_64" : "csr_win64" );
             visit_call( self.info->args, self.info->rets, v );
         }
 
@@ -169,7 +185,11 @@ namespace xiao::x86_64::inst
         RelocDistance    distance { RelocDistance::Far };
 
         void visit( this auto& self, auto& v )
-        { v.def( self.dst ); }
+        {
+            v.def( self.dst );
+            visit_attr( v, self.name, self.offset );
+            visit_attr( v, self.distance == RelocDistance::Near ? "near" : "far" );
+        }
 
         void emit( MachBuffer< LabelUse >& buf ) const
         {
@@ -203,7 +223,8 @@ namespace xiao::x86_64::inst
     {
         ir::TrapCode code { };
 
-        void visit( this auto&, auto& ) { }
+        void visit( this auto& self, auto& v )
+        { visit_attr( v, self.code ); }
 
         void emit( MachBuffer< LabelUse >& buf ) const
         {
@@ -221,7 +242,11 @@ namespace xiao::x86_64::inst
         CC           cc { };
         ir::TrapCode code { };
 
-        void visit( this auto&, auto& ) { }
+        void visit( this auto& self, auto& v )
+        {
+            visit_attr( v, self.cc );
+            visit_attr( v, self.code );
+        }
 
         void emit( MachBuffer< LabelUse >& buf ) const
         {
@@ -249,6 +274,8 @@ namespace xiao::x86_64::inst
             v.use( self.divisor );
             v.usedef( self.rax, RAX );
             if ( self.bits != 8 ) v.usedef( self.rdx, RDX );
+            visit_attr( v, self.bits );
+            visit_attr( v, self.code );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -322,6 +349,7 @@ namespace xiao::x86_64::inst
         {
             v.use( self.src );
             v.usedef( self.dst );
+            visit_attr( v, self.cc );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -347,6 +375,8 @@ namespace xiao::x86_64::inst
         {
             v.use( self.lhs );
             v.usedef( self.dst );
+            visit_attr( v, self.is_min ? "min" : "max" );
+            visit_attr( v, self.f64 ? "f64" : "f32" );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -382,6 +412,12 @@ namespace xiao::x86_64::inst
         Zero
     };
 
+    [[nodiscard]] constexpr std::string_view rounding_name( const Rounding mode ) noexcept
+    {
+        constexpr std::string_view names[] = { "nearest", "floor", "ceil", "trunc" };
+        return names[ static_cast< uint8_t >( mode ) ];
+    }
+
     struct XmmRound
     {
         Rounding mode { };
@@ -395,6 +431,8 @@ namespace xiao::x86_64::inst
             v.usedef( self.dst );
             v.early_def( self.tmp_gpr );
             v.early_def( self.tmp_xmm );
+            visit_attr( v, rounding_name( self.mode ) );
+            visit_attr( v, self.f64 ? "f64" : "f32" );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -442,10 +480,7 @@ namespace xiao::x86_64::inst
         }
 
         [[nodiscard]] std::string to_string( ) const
-        {
-            constexpr std::string_view names[] = { "nearest", "floor", "ceil", "trunc" };
-            return std::format( "xmm_{}_seq.{} {}", names[ static_cast< uint8_t >( mode ) ], f64 ? "f64" : "f32", fmt_xmm( dst ) );
-        }
+        { return std::format( "xmm_{}_seq.{} {}", rounding_name( mode ), f64 ? "f64" : "f32", fmt_xmm( dst ) ); }
     };
 
     struct CvtU64ToFloat
@@ -460,6 +495,7 @@ namespace xiao::x86_64::inst
             v.use( self.src );
             v.def( self.dst );
             v.early_def( self.tmp );
+            visit_attr( v, self.f64 ? "f64" : "f32" );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -517,6 +553,9 @@ namespace xiao::x86_64::inst
             v.def( self.dst );
             v.early_def( self.tmp_gpr );
             v.early_def( self.tmp_xmm );
+            visit_attr( v, self.f64 ? "f64" : "f32" );
+            visit_attr( v, self.bits );
+            visit_attr( v, self.sat ? "sat" : "trap" );
         }
 
         [[nodiscard]] uint64_t threshold( ) const noexcept
@@ -584,6 +623,8 @@ namespace xiao::x86_64::inst
             v.def( self.dst );
             v.early_def( self.tmp_gpr );
             v.early_def( self.tmp_xmm );
+            visit_attr( v, self.f64 ? "f64" : "f32" );
+            visit_attr( v, self.sat ? "sat" : "trap" );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -664,6 +705,7 @@ namespace xiao::x86_64::inst
         {
             v.usedef( self.index );
             v.early_def( self.tmp );
+            visit_attr( v, self.targets );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const

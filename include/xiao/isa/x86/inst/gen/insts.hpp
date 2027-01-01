@@ -13,6 +13,7 @@
 #include <memory>
 #include <new>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -77,6 +78,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -102,6 +104,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -127,6 +130,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -200,6 +204,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -225,6 +230,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -250,6 +256,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -323,6 +330,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -348,6 +356,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -373,6 +382,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -446,6 +456,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -471,6 +482,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -496,6 +508,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -569,6 +582,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -594,6 +608,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -619,6 +634,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -692,6 +708,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -717,6 +734,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -742,6 +760,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -815,6 +834,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -840,6 +860,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -865,6 +886,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -938,6 +960,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -963,6 +986,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -988,6 +1012,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.use( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1036,6 +1061,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1061,6 +1087,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.use( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1134,6 +1161,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1159,6 +1187,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1184,6 +1213,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1257,6 +1287,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1282,6 +1313,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1307,6 +1339,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1380,6 +1413,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1405,6 +1439,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1430,6 +1465,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1503,6 +1539,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1528,6 +1565,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1553,6 +1591,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1626,6 +1665,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1651,6 +1691,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1676,6 +1717,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1749,6 +1791,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1774,6 +1817,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1799,6 +1843,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1872,6 +1917,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1897,6 +1943,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1922,6 +1969,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -1995,6 +2043,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2020,6 +2069,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2045,6 +2095,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.use( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2093,6 +2144,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2118,6 +2170,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.use( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2191,6 +2244,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2216,6 +2270,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2241,6 +2296,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2314,6 +2370,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2339,6 +2396,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2364,6 +2422,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2437,6 +2496,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2462,6 +2522,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2487,6 +2548,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2560,6 +2622,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2585,6 +2648,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2610,6 +2674,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2683,6 +2748,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2708,6 +2774,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2733,6 +2800,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2806,6 +2874,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2831,6 +2900,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2856,6 +2926,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2929,6 +3000,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2954,6 +3026,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -2979,6 +3052,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3052,6 +3126,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3077,6 +3152,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3102,6 +3178,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.use( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3150,6 +3227,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3175,6 +3253,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.use( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3248,6 +3327,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3273,6 +3353,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3346,6 +3427,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3371,6 +3453,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3444,6 +3527,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3469,6 +3553,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3542,6 +3627,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3567,6 +3653,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3640,6 +3727,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3665,6 +3753,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3738,6 +3827,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3763,6 +3853,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3836,6 +3927,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3861,6 +3953,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.usedef( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3934,6 +4027,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -3959,6 +4053,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.use( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4007,6 +4102,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4032,6 +4128,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.use( self.acc, RAX );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4080,6 +4177,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4130,6 +4228,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4180,6 +4279,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4230,6 +4330,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4330,6 +4431,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4380,6 +4482,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4430,6 +4533,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4480,6 +4584,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4580,6 +4685,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4630,6 +4736,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4680,6 +4787,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -4730,6 +4838,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -5438,7 +5547,10 @@ namespace xiao::x86_64::inst
     {
         int8_t imm { };
 
-        void visit( this auto&, auto& ) { }
+        void visit( this auto& self, auto& v )
+        {
+            visit_attr( v, self.imm );
+        }
 
         void emit( MachBuffer< LabelUse >& buf ) const
         {
@@ -5457,7 +5569,10 @@ namespace xiao::x86_64::inst
     {
         int32_t imm { };
 
-        void visit( this auto&, auto& ) { }
+        void visit( this auto& self, auto& v )
+        {
+            visit_attr( v, self.imm );
+        }
 
         void emit( MachBuffer< LabelUse >& buf ) const
         {
@@ -5576,6 +5691,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Def );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -5680,6 +5796,7 @@ namespace xiao::x86_64::inst
         {
             v.usedef( self.dst );
             visit_gpr_mem( self.src, v, OperandKind::Use );
+            visit_attr( v, self.cond );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -5805,6 +5922,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Def );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -5909,6 +6027,7 @@ namespace xiao::x86_64::inst
         {
             v.usedef( self.dst );
             visit_gpr_mem( self.src, v, OperandKind::Use );
+            visit_attr( v, self.cond );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6034,6 +6153,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Def );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6138,6 +6258,7 @@ namespace xiao::x86_64::inst
         {
             v.usedef( self.dst );
             visit_gpr_mem( self.src, v, OperandKind::Use );
+            visit_attr( v, self.cond );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6380,6 +6501,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.def( self.dst );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6403,6 +6525,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.def( self.dst );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6426,6 +6549,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.def( self.dst );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6499,6 +6623,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Def );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6524,6 +6649,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             v.def( self.dst );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6624,6 +6750,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::Def );
+            visit_attr( v, self.cond );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6676,6 +6803,7 @@ namespace xiao::x86_64::inst
         {
             v.def( self.dst );
             visit_gpr_mem( self.src, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6703,6 +6831,7 @@ namespace xiao::x86_64::inst
         {
             v.def( self.dst );
             visit_gpr_mem( self.src, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6786,6 +6915,7 @@ namespace xiao::x86_64::inst
             visit_gpr_mem( self.src, v, OperandKind::Use );
             v.usedef( self.rax, RAX );
             v.usedef( self.rdx, RDX );
+            visit_attr( v, self.trap );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6815,6 +6945,7 @@ namespace xiao::x86_64::inst
             visit_gpr_mem( self.src, v, OperandKind::Use );
             v.usedef( self.rax, RAX );
             v.usedef( self.rdx, RDX );
+            visit_attr( v, self.trap );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6959,6 +7090,7 @@ namespace xiao::x86_64::inst
         {
             v.def( self.dst );
             visit_gpr_mem( self.src, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -6986,6 +7118,7 @@ namespace xiao::x86_64::inst
         {
             v.def( self.dst );
             visit_gpr_mem( self.src, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -7069,6 +7202,7 @@ namespace xiao::x86_64::inst
             visit_gpr_mem( self.src, v, OperandKind::Use );
             v.usedef( self.rax, RAX );
             v.usedef( self.rdx, RDX );
+            visit_attr( v, self.trap );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -7098,6 +7232,7 @@ namespace xiao::x86_64::inst
             visit_gpr_mem( self.src, v, OperandKind::Use );
             v.usedef( self.rax, RAX );
             v.usedef( self.rdx, RDX );
+            visit_attr( v, self.trap );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -7242,6 +7377,7 @@ namespace xiao::x86_64::inst
         {
             v.def( self.dst );
             visit_gpr_mem( self.src, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -7269,6 +7405,7 @@ namespace xiao::x86_64::inst
         {
             v.def( self.dst );
             visit_gpr_mem( self.src, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -7352,6 +7489,7 @@ namespace xiao::x86_64::inst
             visit_gpr_mem( self.src, v, OperandKind::Use );
             v.usedef( self.rax, RAX );
             v.usedef( self.rdx, RDX );
+            visit_attr( v, self.trap );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -7381,6 +7519,7 @@ namespace xiao::x86_64::inst
             visit_gpr_mem( self.src, v, OperandKind::Use );
             v.usedef( self.rax, RAX );
             v.usedef( self.rdx, RDX );
+            visit_attr( v, self.trap );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -7550,6 +7689,7 @@ namespace xiao::x86_64::inst
         {
             visit_gpr_mem( self.src, v, OperandKind::Use );
             v.usedef( self.rax, RAX );
+            visit_attr( v, self.trap );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -7577,6 +7717,7 @@ namespace xiao::x86_64::inst
         {
             visit_gpr_mem( self.src, v, OperandKind::Use );
             v.usedef( self.rax, RAX );
+            visit_attr( v, self.trap );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -8524,6 +8665,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -8597,6 +8739,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -8670,6 +8813,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -8743,6 +8887,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -8816,6 +8961,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -8889,6 +9035,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -8962,6 +9109,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9035,6 +9183,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9108,6 +9257,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9181,6 +9331,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9254,6 +9405,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9327,6 +9479,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9400,6 +9553,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9473,6 +9627,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9546,6 +9701,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9619,6 +9775,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9692,6 +9849,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9765,6 +9923,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9838,6 +9997,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9911,6 +10071,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -9984,6 +10145,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -10057,6 +10219,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -10130,6 +10293,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -10203,6 +10367,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -10276,6 +10441,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -10349,6 +10515,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -10422,6 +10589,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -10495,6 +10663,7 @@ namespace xiao::x86_64::inst
         void visit( this auto& self, auto& v )
         {
             visit_gpr_mem( self.dst, v, OperandKind::UseDef );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -11322,6 +11491,7 @@ namespace xiao::x86_64::inst
         {
             v.def( self.dst );
             visit_gpr_mem( self.src, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -11349,6 +11519,7 @@ namespace xiao::x86_64::inst
         {
             v.def( self.dst );
             visit_gpr_mem( self.src, v, OperandKind::Use );
+            visit_attr( v, self.imm );
         }
 
         void emit( MachBuffer< LabelUse >& buf ) const
@@ -12166,6 +12337,504 @@ namespace xiao::x86_64::inst
     };
 
     inline constexpr std::size_t kind_count = 495;
+
+    inline constexpr std::string_view kind_names[] = {
+        "addw_mr",
+        "addw_rm",
+        "addw_mi8",
+        "addw_mi16",
+        "addw_i16",
+        "orw_mr",
+        "orw_rm",
+        "orw_mi8",
+        "orw_mi16",
+        "orw_i16",
+        "adcw_mr",
+        "adcw_rm",
+        "adcw_mi8",
+        "adcw_mi16",
+        "adcw_i16",
+        "sbbw_mr",
+        "sbbw_rm",
+        "sbbw_mi8",
+        "sbbw_mi16",
+        "sbbw_i16",
+        "andw_mr",
+        "andw_rm",
+        "andw_mi8",
+        "andw_mi16",
+        "andw_i16",
+        "subw_mr",
+        "subw_rm",
+        "subw_mi8",
+        "subw_mi16",
+        "subw_i16",
+        "xorw_mr",
+        "xorw_rm",
+        "xorw_mi8",
+        "xorw_mi16",
+        "xorw_i16",
+        "cmpw_mr",
+        "cmpw_rm",
+        "cmpw_mi8",
+        "cmpw_mi16",
+        "cmpw_i16",
+        "testw_mr",
+        "testw_mi16",
+        "testw_i16",
+        "addl_mr",
+        "addl_rm",
+        "addl_mi8",
+        "addl_mi32",
+        "addl_i32",
+        "orl_mr",
+        "orl_rm",
+        "orl_mi8",
+        "orl_mi32",
+        "orl_i32",
+        "adcl_mr",
+        "adcl_rm",
+        "adcl_mi8",
+        "adcl_mi32",
+        "adcl_i32",
+        "sbbl_mr",
+        "sbbl_rm",
+        "sbbl_mi8",
+        "sbbl_mi32",
+        "sbbl_i32",
+        "andl_mr",
+        "andl_rm",
+        "andl_mi8",
+        "andl_mi32",
+        "andl_i32",
+        "subl_mr",
+        "subl_rm",
+        "subl_mi8",
+        "subl_mi32",
+        "subl_i32",
+        "xorl_mr",
+        "xorl_rm",
+        "xorl_mi8",
+        "xorl_mi32",
+        "xorl_i32",
+        "cmpl_mr",
+        "cmpl_rm",
+        "cmpl_mi8",
+        "cmpl_mi32",
+        "cmpl_i32",
+        "testl_mr",
+        "testl_mi32",
+        "testl_i32",
+        "addq_mr",
+        "addq_rm",
+        "addq_mi8",
+        "addq_mi32",
+        "addq_i32",
+        "orq_mr",
+        "orq_rm",
+        "orq_mi8",
+        "orq_mi32",
+        "orq_i32",
+        "adcq_mr",
+        "adcq_rm",
+        "adcq_mi8",
+        "adcq_mi32",
+        "adcq_i32",
+        "sbbq_mr",
+        "sbbq_rm",
+        "sbbq_mi8",
+        "sbbq_mi32",
+        "sbbq_i32",
+        "andq_mr",
+        "andq_rm",
+        "andq_mi8",
+        "andq_mi32",
+        "andq_i32",
+        "subq_mr",
+        "subq_rm",
+        "subq_mi8",
+        "subq_mi32",
+        "subq_i32",
+        "xorq_mr",
+        "xorq_rm",
+        "xorq_mi8",
+        "xorq_mi32",
+        "xorq_i32",
+        "cmpq_mr",
+        "cmpq_rm",
+        "cmpq_mi8",
+        "cmpq_mi32",
+        "cmpq_i32",
+        "testq_mr",
+        "testq_mi32",
+        "testq_i32",
+        "addb_mr",
+        "addb_rm",
+        "addb_mi8",
+        "addb_i8",
+        "orb_mr",
+        "orb_rm",
+        "orb_mi8",
+        "orb_i8",
+        "adcb_mr",
+        "adcb_rm",
+        "adcb_mi8",
+        "adcb_i8",
+        "sbbb_mr",
+        "sbbb_rm",
+        "sbbb_mi8",
+        "sbbb_i8",
+        "andb_mr",
+        "andb_rm",
+        "andb_mi8",
+        "andb_i8",
+        "subb_mr",
+        "subb_rm",
+        "subb_mi8",
+        "subb_i8",
+        "xorb_mr",
+        "xorb_rm",
+        "xorb_mi8",
+        "xorb_i8",
+        "cmpb_mr",
+        "cmpb_rm",
+        "cmpb_mi8",
+        "cmpb_i8",
+        "testb_mr",
+        "testb_mi8",
+        "testb_i8",
+        "btw_mr",
+        "btw_mi8",
+        "btsw_mr",
+        "btsw_mi8",
+        "btrw_mr",
+        "btrw_mi8",
+        "btcw_mr",
+        "btcw_mi8",
+        "bsfw_rm",
+        "bsrw_rm",
+        "btl_mr",
+        "btl_mi8",
+        "btsl_mr",
+        "btsl_mi8",
+        "btrl_mr",
+        "btrl_mi8",
+        "btcl_mr",
+        "btcl_mi8",
+        "bsfl_rm",
+        "bsrl_rm",
+        "btq_mr",
+        "btq_mi8",
+        "btsq_mr",
+        "btsq_mi8",
+        "btrq_mr",
+        "btrq_mi8",
+        "btcq_mr",
+        "btcq_mi8",
+        "bsfq_rm",
+        "bsrq_rm",
+        "leaw_rm",
+        "leal_rm",
+        "leaq_rm",
+        "movntil_mr",
+        "movntiq_mr",
+        "prefetchnta_m8",
+        "prefetcht0_m8",
+        "prefetcht1_m8",
+        "prefetcht2_m8",
+        "clflush_m",
+        "ldmxcsr_m32",
+        "stmxcsr_m32",
+        "cmpxchg8b_m64",
+        "nop",
+        "ret",
+        "leave",
+        "hlt",
+        "int3",
+        "clc",
+        "stc",
+        "cmc",
+        "cld",
+        "pause",
+        "ud2",
+        "syscall",
+        "cpuid",
+        "rdtsc",
+        "pushq_r",
+        "popq_r",
+        "pushq_m",
+        "popq_m",
+        "pushq_i8",
+        "pushq_i32",
+        "jmpq_m",
+        "callq_m",
+        "movw_mr",
+        "movw_rm",
+        "movw_mi16",
+        "xchgw_mr",
+        "xaddw_mr",
+        "cmpxchgw_mr",
+        "cmovw_rm",
+        "movzxw_rm8",
+        "movsxw_rm8",
+        "movl_mr",
+        "movl_rm",
+        "movl_mi32",
+        "xchgl_mr",
+        "xaddl_mr",
+        "cmpxchgl_mr",
+        "cmovl_rm",
+        "movzxl_rm8",
+        "movsxl_rm8",
+        "movq_mr",
+        "movq_rm",
+        "movq_mi32",
+        "xchgq_mr",
+        "xaddq_mr",
+        "cmpxchgq_mr",
+        "cmovq_rm",
+        "movzxq_rm8",
+        "movsxq_rm8",
+        "movzxl_rm16",
+        "movsxl_rm16",
+        "bswapl_r",
+        "movzxq_rm16",
+        "movsxq_rm16",
+        "bswapq_r",
+        "movsxdq_rm32",
+        "movw_ri16",
+        "movl_ri32",
+        "movq_ri64",
+        "movb_mr",
+        "movb_rm",
+        "movb_mi8",
+        "movb_ri8",
+        "xchgb_mr",
+        "xaddb_mr",
+        "cmpxchgb_mr",
+        "setcc_m8",
+        "imulw_rm",
+        "imulw_rmi8",
+        "imulw_rmi16",
+        "mulw_m",
+        "imulw_m",
+        "divw_m",
+        "idivw_m",
+        "notw_m",
+        "negw_m",
+        "incw_m",
+        "decw_m",
+        "imull_rm",
+        "imull_rmi8",
+        "imull_rmi32",
+        "mull_m",
+        "imull_m",
+        "divl_m",
+        "idivl_m",
+        "notl_m",
+        "negl_m",
+        "incl_m",
+        "decl_m",
+        "imulq_rm",
+        "imulq_rmi8",
+        "imulq_rmi32",
+        "mulq_m",
+        "imulq_m",
+        "divq_m",
+        "idivq_m",
+        "notq_m",
+        "negq_m",
+        "incq_m",
+        "decq_m",
+        "mulb_m",
+        "imulb_m",
+        "divb_m",
+        "idivb_m",
+        "notb_m",
+        "negb_m",
+        "incb_m",
+        "decb_m",
+        "cbw",
+        "cwde",
+        "cdqe",
+        "cwd",
+        "cdq",
+        "cqo",
+        "popcntw_rm",
+        "tzcntw_rm",
+        "lzcntw_rm",
+        "popcntl_rm",
+        "tzcntl_rm",
+        "lzcntl_rm",
+        "popcntq_rm",
+        "tzcntq_rm",
+        "lzcntq_rm",
+        "crc32l_rm8",
+        "crc32l_rm16",
+        "crc32l_rm32",
+        "crc32q_rm8",
+        "crc32q_rm64",
+        "rep_movsb",
+        "rep_movsw",
+        "rep_movsd",
+        "rep_movsq",
+        "rep_stosb",
+        "rep_stosw",
+        "rep_stosd",
+        "rep_stosq",
+        "repne_scasb",
+        "repne_scasw",
+        "repne_scasd",
+        "repne_scasq",
+        "rolb_m1",
+        "rolb_mc",
+        "rolb_mi8",
+        "rorb_m1",
+        "rorb_mc",
+        "rorb_mi8",
+        "rclb_m1",
+        "rclb_mc",
+        "rclb_mi8",
+        "rcrb_m1",
+        "rcrb_mc",
+        "rcrb_mi8",
+        "shlb_m1",
+        "shlb_mc",
+        "shlb_mi8",
+        "shrb_m1",
+        "shrb_mc",
+        "shrb_mi8",
+        "sarb_m1",
+        "sarb_mc",
+        "sarb_mi8",
+        "rolw_m1",
+        "rolw_mc",
+        "rolw_mi8",
+        "rorw_m1",
+        "rorw_mc",
+        "rorw_mi8",
+        "rclw_m1",
+        "rclw_mc",
+        "rclw_mi8",
+        "rcrw_m1",
+        "rcrw_mc",
+        "rcrw_mi8",
+        "shlw_m1",
+        "shlw_mc",
+        "shlw_mi8",
+        "shrw_m1",
+        "shrw_mc",
+        "shrw_mi8",
+        "sarw_m1",
+        "sarw_mc",
+        "sarw_mi8",
+        "roll_m1",
+        "roll_mc",
+        "roll_mi8",
+        "rorl_m1",
+        "rorl_mc",
+        "rorl_mi8",
+        "rcll_m1",
+        "rcll_mc",
+        "rcll_mi8",
+        "rcrl_m1",
+        "rcrl_mc",
+        "rcrl_mi8",
+        "shll_m1",
+        "shll_mc",
+        "shll_mi8",
+        "shrl_m1",
+        "shrl_mc",
+        "shrl_mi8",
+        "sarl_m1",
+        "sarl_mc",
+        "sarl_mi8",
+        "rolq_m1",
+        "rolq_mc",
+        "rolq_mi8",
+        "rorq_m1",
+        "rorq_mc",
+        "rorq_mi8",
+        "rclq_m1",
+        "rclq_mc",
+        "rclq_mi8",
+        "rcrq_m1",
+        "rcrq_mc",
+        "rcrq_mi8",
+        "shlq_m1",
+        "shlq_mc",
+        "shlq_mi8",
+        "shrq_m1",
+        "shrq_mc",
+        "shrq_mi8",
+        "sarq_m1",
+        "sarq_mc",
+        "sarq_mi8",
+        "movaps_rm",
+        "movaps_mr",
+        "movss_rm",
+        "movss_mr",
+        "movsd_rm",
+        "movsd_mr",
+        "movd_a",
+        "movq_a",
+        "movd_b",
+        "movq_b",
+        "addss",
+        "subss",
+        "mulss",
+        "divss",
+        "minss",
+        "maxss",
+        "sqrtss",
+        "cvtsi2ssl",
+        "cvtsi2ssq",
+        "cvttss2sil",
+        "cvttss2siq",
+        "addsd",
+        "subsd",
+        "mulsd",
+        "divsd",
+        "minsd",
+        "maxsd",
+        "sqrtsd",
+        "cvtsi2sdl",
+        "cvtsi2sdq",
+        "cvttsd2sil",
+        "cvttsd2siq",
+        "roundss",
+        "roundsd",
+        "cvtss2sd",
+        "cvtsd2ss",
+        "ucomiss",
+        "ucomisd",
+        "andpd",
+        "orpd",
+        "xorpd",
+        "andps",
+        "orps",
+        "xorps",
+        "movdqu_rm",
+        "movdqu_mr",
+        "MovImm",
+        "Jmp",
+        "Jcc",
+        "Call",
+        "CallInd",
+        "Rets",
+        "LoadExtName",
+        "DummyUse",
+        "Trap",
+        "TrapIf",
+        "CheckedSRem",
+        "XmmCmove",
+        "XmmMinMax",
+        "XmmRound",
+        "CvtU64ToFloat",
+        "CvtFloatToSint",
+        "CvtFloatToU64",
+        "JmpTable"
+    };
 
     template < typename T >
     struct kind_of;

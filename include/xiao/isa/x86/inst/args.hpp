@@ -98,6 +98,12 @@ namespace xiao::x86_64
         }
     };
 
+    template < typename V, typename... Args >
+    void visit_attr( V& v, const Args&... args )
+    {
+        if constexpr ( requires { v.attr( args... ); } ) v.attr( args... );
+    }
+
     template < typename M, typename V >
         requires std::same_as< std::remove_const_t< M >, AddressMode >
     void visit_mem( M& mode, V& v )

@@ -8,7 +8,9 @@
 #include <xiao/codegen/machinst.hpp>
 
 #include <cstdint>
+#include <format>
 #include <span>
+#include <string>
 #include <vector>
 #include <utility>
 
@@ -147,3 +149,42 @@ namespace xiao::codegen
         std::vector< RegClass >                        m_vclasses;
     };
 } // namespace xiao::codegen
+
+template < typename I >
+struct std::formatter< xiao::codegen::VCode< I > >
+{
+    constexpr auto parse( auto& ctx )
+    { return ctx.begin( ); }
+
+    auto format( const xiao::codegen::VCode< I >& vc, auto& ctx ) const
+    {
+        auto out = ctx.out( );
+
+        std::vector< std::string > preds( vc.blocks.size( ) );
+        std::vector< std::string > succs( vc.blocks.size( ) );
+        const auto                 append = []( std::string& list, const std::size_t id )
+        {
+            list += std::format( "{}%bb.{}", list.empty( ) ? "" : ", ", id );
+        };
+
+        for ( auto i { 0uz }; i < vc.blocks.size( ); ++i )
+            for ( const auto s : std::span { vc.succs }.subspan( vc.blocks[ i ].succs_offset, vc.blocks[ i ].succs_count ) )
+            {
+                append( succs[ i ], s.id );
+                append( preds[ s.id ], i );
+            }
+
+        for ( auto i { 0uz }; i < vc.blocks.size( ); ++i )
+        {
+            out = std::format_to( out, "{}bb.{}:\n", i ? "\n" : "", i );
+            if ( !preds[ i ].empty( ) ) out = std::format_to( out, "; predecessors: {}\n", preds[ i ] );
+            if ( !succs[ i ].empty( ) ) out = std::format_to( out, "  successors: {}\n", succs[ i ] );
+            if ( !preds[ i ].empty( ) || !succs[ i ].empty( ) ) out = std::format_to( out, "\n" );
+
+            for ( const auto& inst : std::span { vc.insts }.subspan( vc.blocks[ i ].insts_offset, vc.blocks[ i ].insts_count ) )
+                out = std::format_to( out, "  {}\n", inst.to_mir( ) );
+        }
+
+        return out;
+    }
+};
